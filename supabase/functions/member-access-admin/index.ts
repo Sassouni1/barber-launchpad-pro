@@ -18,6 +18,14 @@ const VERSION = "member-access-admin/2026-11-22-v3";
 const reply = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, "Content-Type": "application/json", "Cache-Control": "no-store" } });
 
+function randomProvisionPassword(): string {
+  const bytes = new Uint8Array(24);
+  crypto.getRandomValues(bytes);
+  let hex = "";
+  for (const b of bytes) hex += b.toString(16).padStart(2, "0");
+  return `Bl!${hex}9aZ`;
+}
+
 type Db = ReturnType<typeof adminClient>;
 
 async function allUsers(db: Db) {
@@ -306,6 +314,63 @@ Deno.serve(async (req) => {
         }).select("id").single();
         if (error) return reply({ error: "grant_failed" }, 500);
         return reply({ ok: true, grantId: data.id });
+      }
+      case "createMember": {
+        const email = normalizeEmailOrNull(body.email);
+        if (!email || email.length > 254) return reply({ error: "invalid_email" }, 400);
+        const reason = cleanReason(body.reason);
+        if (!reason) return reply({ error: "reason_required" }, 400);
+        const fullName = typeof body.fullName === "string" ? body.fullName.trim().slice(0, 120) : "";
+        const existing = (await allUsers(db)).find((u) => normalizeEmailOrNull(u.email) === email);
+        let targetUser = existing ?? null;
+        let created = false;
+        if (!targetUser) {
+          const { data: createdData, error: createErr } = await db.auth.admin.createUser({
+            email,
+            password: randomProvisionPassword(),
+            email_confirm: true,
+            ...(fullName ? { user_metadata: { full_name: fullName } } : {}),
+          });
+          if (createErr) {
+            if (/already|exists|registered/i.test(createErr.message ?? "")) {
+              targetUser = (await allUsers(db)).find((u) => normalizeEmailOrNull(u.email) === email) ?? null;
+            } else {
+              console.error("member-access-admin createMember failed", createErr.message);
+              return reply({ error: "create_user_failed" }, 500);
+            }
+          } else {
+            targetUser = createdData?.user ?? null;
+            created = Boolean(targetUser);
+          }
+        }
+        if (!targetUser) return reply({ error: "create_user_failed" }, 500);
+        const { error: roleErr } = await db.from("user_roles").upsert(
+          { user_id: targetUser.id, role: "member" },
+          { onConflict: "user_id,role", ignoreDuplicates: true },
+        );
+        if (roleErr) return reply({ error: "role_grant_failed" }, 500);
+        const { data: activeGrant, error: grantCheckErr } = await db.from("member_access_grants")
+          .select("id")
+          .eq("user_id", targetUser.id)
+          .eq("status", "active")
+          .limit(1)
+          .maybeSingle();
+        if (grantCheckErr) return reply({ error: "grant_failed" }, 500);
+        let grantId = activeGrant?.id ?? null;
+        if (!grantId) {
+          const { data: insertedGrant, error: grantErr } = await db.from("member_access_grants").insert({
+            user_id: targetUser.id,
+            email_normalized: email,
+            source: "admin_grant",
+            evidence_ref: `admin:${crypto.randomUUID()}`,
+            status_reason: "admin_grant",
+            granted_by: user.id,
+            note: reason,
+          }).select("id").single();
+          if (grantErr) return reply({ error: "grant_failed" }, 500);
+          grantId = insertedGrant.id;
+        }
+        return reply({ ok: true, userId: targetUser.id, email: targetUser.email, created, grantId });
       }
       case "revoke": {
         const reason = cleanReason(body.reason);
