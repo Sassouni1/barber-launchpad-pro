@@ -17,7 +17,7 @@ const serviceContent: Record<string, { catalogName?: string; description?: strin
     image: 'highlights.png',
     description: 'Add brightness around your face, part, and crown with highlights placed where they make the most impact. A partial service refreshes your look while keeping the rest of your color natural.',
   },
-  "women's cuts": { catalogName: 'haircuts and trims', image: 'haircuts-and-trims.png' },
+  "women's cuts": { catalogName: 'haircuts and trims', image: 'assets/hollie-womens-cut.webp' },
   'full highlights': {
     image: 'halos.webp',
     description: 'Bring dimension throughout your hair with highlights from crown to underneath. Choose a soft blend or brighter contrast, then finish with a tone that suits your cut and natural color.',
