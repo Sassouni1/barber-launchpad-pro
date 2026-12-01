@@ -46,6 +46,12 @@ export function personalizedHollieStylistHtml(
   serviceDetails: Array<{ name: string; description?: string }> = [],
 ) {
   const doc = new DOMParser().parseFromString(html, 'text/html');
+  if (page === 'home' && !doc.querySelector('#hollie-womens-cut-fit')) {
+    const style = doc.createElement('style');
+    style.id = 'hollie-womens-cut-fit';
+    style.textContent = `.service-card img[alt="Illustrative photo for Women's Cuts"] { height:auto; aspect-ratio:auto; object-fit:contain; }`;
+    doc.head.append(style);
+  }
   const name = answers.businessName.trim() || 'Hair By Hollie';
   const owner = answers.ownerName.trim() || 'Hollie Fuentes';
   const city = answers.city.trim() || 'Dayton, OH';
