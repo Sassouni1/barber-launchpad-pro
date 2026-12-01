@@ -159,13 +159,25 @@ export function personalizedHollieStylistHtml(
     const prices = doc.querySelector('.price-list');
     if (prices) {
       prices.replaceChildren();
+      let hasUnpricedService = false;
       for (const service of listedServices) {
         const row = doc.createElement('p');
         const label = doc.createElement('span'); label.textContent = service.name;
         const line = doc.createElement('i');
-        const price = doc.createElement('b'); price.textContent = service.price || 'Call for pricing';
-        row.append(label, line, price);
+        row.append(label, line);
+        if (service.price) {
+          const price = doc.createElement('b'); price.textContent = service.price;
+          row.append(price);
+        } else {
+          hasUnpricedService = true;
+        }
         prices.append(row);
+      }
+      if (hasUnpricedService) {
+        const note = doc.createElement('p');
+        note.className = 'pricing-note';
+        note.textContent = 'Call Hollie for current pricing.';
+        prices.append(note);
       }
     }
     const meetImage = doc.querySelector<HTMLImageElement>('.meet-grid > img');
@@ -238,6 +250,9 @@ export function personalizedHollieStylistHtml(
   const layoutStyle = doc.createElement('style');
   layoutStyle.textContent = `.price-list p{display:grid;grid-template-columns:minmax(0,auto) minmax(24px,1fr) auto;gap:12px;text-align:left}.price-list span{min-width:0}.price-list b{font-size:.78em;white-space:nowrap}.rates-grid{align-items:start}.rates-grid>img{max-width:100%}.meet-grid>img{max-width:480px;justify-self:center}.meet-copy h2{margin-bottom:24px}@media(max-width:900px){.meet-grid>img{width:100%}.price-list p{grid-template-columns:minmax(0,auto) minmax(10px,1fr) auto}.price-list b{font-size:.72em}}@media(min-width:901px) and (max-width:1100px){.rates-grid{grid-template-columns:minmax(0,42%) minmax(0,1fr);gap:24px}.rates-grid>img{width:100%;height:auto;object-fit:contain;margin:20px 0 0}.price-list{padding:22px 0 0}.price-list p{font-size:17px}.contact-grid{grid-template-columns:minmax(0,44%) minmax(0,1fr);gap:24px}.contact-grid>div:first-child p{font-size:18px}.hollie-location h3{font-size:27px}}`;
   doc.head.append(layoutStyle);
+  const pricingStyle = doc.createElement('style');
+  pricingStyle.textContent = '.price-list p.pricing-note{display:block;border:0;margin-top:18px;color:#8b6b40;font:400 18px/1.4 Barlow,sans-serif;text-align:left}';
+  doc.head.append(pricingStyle);
   if (!siteRoot) {
     const previewNavigation = doc.createElement('script');
     previewNavigation.textContent = `document.addEventListener('click',function(e){const a=e.target.closest('a[data-guided-page]');if(a){e.preventDefault();parent.postMessage({type:'guided-template-page',page:a.dataset.guidedPage},'*')}});`;
