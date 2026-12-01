@@ -32,6 +32,11 @@ const serviceContent: Record<string, { catalogName?: string; description?: strin
   },
 };
 
+const featuredServiceNames = [
+  "men's cuts", "women's cuts", 'hair color', 'balayage',
+  'full highlights', 'deep conditioning & scalp treatments',
+];
+
 export function personalizedHollieStylistHtml(
   html: string,
   baseUrl: string,
@@ -123,7 +128,11 @@ export function personalizedHollieStylistHtml(
     const cards = doc.querySelector('.cards');
     if (cards) {
       cards.replaceChildren();
-      for (const service of parseGuidedServices(answers.services)) {
+      const offered = parseGuidedServices(answers.services);
+      const featured = featuredServiceNames
+        .map(name => offered.find(service => service.name.toLowerCase() === name))
+        .filter((service): service is (typeof offered)[number] => !!service);
+      for (const service of [...featured, ...offered.filter(service => !featured.includes(service))].slice(0, 6)) {
         const content = serviceContent[service.name.toLowerCase()];
         const savedDescription = serviceDetails.find(item => item.name.trim().toLowerCase() === service.name.toLowerCase())?.description;
         const article = doc.createElement('article');
@@ -153,37 +162,21 @@ export function personalizedHollieStylistHtml(
       for (const service of listedServices) {
         const row = doc.createElement('p');
         const label = doc.createElement('span'); label.textContent = service.name;
-        row.append(label);
-        if (service.price) {
-          const line = doc.createElement('i');
-          const price = doc.createElement('b'); price.textContent = service.price;
-          row.append(line, price);
-        } else {
-          row.className = 'service-name-only';
-        }
+        const line = doc.createElement('i');
+        const price = doc.createElement('b'); price.textContent = service.price || 'Call for pricing';
+        row.append(label, line, price);
         prices.append(row);
-      }
-      if (listedServices.some(service => !service.price)) {
-        const note = doc.createElement('p');
-        note.className = 'pricing-note';
-        note.textContent = `Call ${owner} for current pricing.`;
-        prices.append(note);
       }
     }
     const meetImage = doc.querySelector<HTMLImageElement>('.meet-grid > img');
     if (meetImage) {
-      meetImage.src = new URL('assets/hollie-cutting-hair-working.png', baseUrl).href;
-      meetImage.alt = 'Illustrative image of Hollie cutting a client’s hair';
+      meetImage.src = new URL('assets/hollie-profile.jpg', baseUrl).href;
+      meetImage.alt = owner;
     }
     setText('.meet-copy h2', `MEET ${owner.toUpperCase()}`);
     const meetCopy = doc.querySelector('.meet-copy');
     if (meetCopy) {
       meetCopy.querySelectorAll('p').forEach(p => p.remove());
-      const portrait = doc.createElement('img');
-      portrait.className = 'hollie-headshot';
-      portrait.src = new URL('assets/hollie-profile.jpg', baseUrl).href;
-      portrait.alt = 'Hollie Fuentes';
-      meetCopy.querySelector('h2')?.after(portrait);
       for (const copy of [
         `${owner} welcomes clients to her private suite at ${salonName} in ${city}.`,
         'She offers men’s and women’s cuts, color, highlights, balayage, beard services, kids cuts, facial waxing, and hair and scalp treatments.',
@@ -205,20 +198,22 @@ export function personalizedHollieStylistHtml(
     }
     const oldMap = doc.querySelector('.contact-grid > img');
     if (oldMap) {
-      const map = doc.createElement('div');
-      map.className = 'hollie-map';
-      const frame = doc.createElement('iframe');
-      frame.src = `https://www.google.com/maps?q=${encodeURIComponent(salonAddress)}&output=embed`;
-      frame.title = `Map to ${salonName}`;
-      frame.loading = 'lazy';
-      frame.referrerPolicy = 'no-referrer-when-downgrade';
+      const location = doc.createElement('div');
+      location.className = 'hollie-location';
+      const locationLabel = doc.createElement('p');
+      locationLabel.className = 'hollie-location-label';
+      locationLabel.textContent = 'VISIT HOLLIE';
+      const locationName = doc.createElement('h3');
+      locationName.textContent = salonName;
+      const locationAddress = doc.createElement('p');
+      locationAddress.textContent = salonAddress;
       const directions = doc.createElement('a');
       directions.className = 'hollie-directions';
       directions.href = `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(salonAddress)}`;
-      directions.textContent = `Get directions to ${salonName} ↗`;
+      directions.textContent = 'Get directions ↗';
       directions.target = '_blank'; directions.rel = 'noopener noreferrer';
-      map.append(frame, directions);
-      oldMap.replaceWith(map);
+      location.append(locationLabel, locationName, locationAddress, directions);
+      oldMap.replaceWith(location);
     }
   } else {
     const mobileHomeLink = doc.createElement('a');
@@ -237,8 +232,7 @@ export function personalizedHollieStylistHtml(
     }
   }
   const style = doc.createElement('style');
-  style.textContent = `.hollie-wordmark{display:flex;align-items:center;color:#c4a56d;font:600 clamp(20px,2.5vw,34px)/1 Oswald,sans-serif;letter-spacing:.04em;text-transform:uppercase;max-width:320px;text-decoration:none}.site-header .hollie-wordmark{min-height:85px}footer .hollie-wordmark{min-height:50px}footer a{color:#fff}.hollie-home-link{display:none;color:#c4a56d;font:600 16px/1 Oswald,sans-serif;text-decoration:none;white-space:nowrap}.services{min-height:0}.service-head{background-color:#35302b;background-blend-mode:multiply}.rates{height:auto;min-height:913px}.rates-grid{height:auto;grid-template-columns:48% 52%;gap:20px}.price-list{padding:30px 25px 20px 0}.price-list p{font-size:clamp(15px,1.6vw,21px)}.price-list b{font-size:.8em;color:#b99b61}.rates-actions{padding:24px 0 40px}.meet{height:auto;min-height:660px}.meet-copy h2{margin-bottom:24px}.hollie-headshot{display:block;width:96px;height:96px;object-fit:cover;border-radius:50%;border:3px solid #b99b61;margin:0 0 24px}.contact{height:auto;min-height:440px}.contact a:not(.hollie-directions){color:#9c713b}.hollie-map{width:100%;min-height:340px;border:2px solid #be8c4d;background:#e8dfd1}.hollie-map iframe{display:block;width:100%;height:290px;border:0}.hollie-directions{display:block;padding:13px 16px;background:#e8dfd1;color:#171717;font:600 19px/1.2 Oswald,sans-serif;text-align:center;text-decoration:none}@media(max-width:900px){.rates-grid{grid-template-columns:1fr}.price-list{padding:0}.hollie-wordmark{max-width:220px}.site-header .hollie-wordmark{min-height:50px}.hollie-home-link{display:block}.contact-grid{grid-template-columns:1fr}.hero h1,.solution-hero h1{font-size:clamp(42px,11vw,57px)}}`;
-  style.textContent += '.price-list p.service-name-only{display:block;text-align:center}.price-list p.pricing-note{display:block;border:0;margin-top:18px;color:#8b6b40;font:400 18px/1.4 Barlow,sans-serif;text-align:center}';
+  style.textContent = `.hollie-wordmark{display:flex;align-items:center;color:#c4a56d;font:600 clamp(20px,2.5vw,34px)/1 Oswald,sans-serif;letter-spacing:.04em;text-transform:uppercase;max-width:320px;text-decoration:none}.site-header .hollie-wordmark{min-height:85px}footer .hollie-wordmark{min-height:50px}footer a{color:#fff}.hollie-home-link{display:none;color:#c4a56d;font:600 16px/1 Oswald,sans-serif;text-decoration:none;white-space:nowrap}.services{min-height:0}.service-head{background-color:#35302b;background-blend-mode:multiply}.rates{height:auto;min-height:913px}.rates-grid{height:auto;grid-template-columns:48% 52%;gap:20px}.price-list{padding:30px 25px 20px 0}.price-list p{font-size:clamp(15px,1.6vw,21px)}.price-list b{font-size:.8em;color:#8b6b40}.rates-actions{padding:24px 0 40px}.meet{height:auto;min-height:660px}.meet-grid{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:38px;align-items:start}.meet-grid>img{width:100%;height:auto;aspect-ratio:1;object-fit:cover}.meet-copy h2{margin-bottom:24px;font-size:clamp(36px,4vw,50px)}.meet-copy p{font-size:clamp(18px,2vw,22px)}.contact{height:auto;min-height:440px}.contact a:not(.hollie-directions){color:#9c713b}.hollie-location{display:flex;min-height:337px;flex-direction:column;justify-content:center;padding:36px;background:linear-gradient(90deg,rgba(15,13,12,.85),rgba(15,13,12,.55)),url(${new URL('assets/hero.jpg', baseUrl).href}) center/cover;color:#fff}.hollie-location-label{color:#c4a56d;font:600 14px/1.3 Barlow,sans-serif;letter-spacing:.18em}.hollie-location h3{font:500 29px/1.2 Oswald,sans-serif}.hollie-location>p:not(.hollie-location-label){font:300 20px/1.4 Roboto,sans-serif}.hollie-directions{display:inline-block;align-self:flex-start;padding:13px 20px;background:#c4a56d;color:#171717;font:600 19px/1.2 Oswald,sans-serif;text-decoration:none}@media(max-width:900px){.rates-grid,.meet-grid{grid-template-columns:1fr}.price-list{padding:0}.hollie-wordmark{max-width:220px}.site-header .hollie-wordmark{min-height:50px}.hollie-home-link{display:block}.contact-grid{grid-template-columns:1fr}.hero h1,.solution-hero h1{font-size:clamp(42px,11vw,57px)}}`;
   doc.head.append(style);
   if (!siteRoot) {
     const previewNavigation = doc.createElement('script');
