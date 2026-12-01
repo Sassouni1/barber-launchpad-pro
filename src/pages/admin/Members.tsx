@@ -55,9 +55,6 @@ import { Progress } from '@/components/ui/progress';
 import { Switch } from '@/components/ui/switch';
 import { toast } from 'sonner';
 import { isQuizPassed } from '@/lib/quizPass';
-import { personalizedHollieStylistHtml } from '@/lib/hollieStylistTemplate';
-import type { GuidedWebsiteAnswers } from '@/lib/guidedWebsite';
-import hollieStylistSource from '@/templates/hollie/index.html?raw';
 
 function StatCard({ title, value, icon: Icon, subtitle }: { 
   title: string; 
@@ -118,7 +115,6 @@ function MemberDetailPanel({ member, onClose, refetch }: { member: MemberStats; 
   const toggleAdminRole = useToggleAdminRole();
   const [updatingSkip, setUpdatingSkip] = useState(false);
   const [creatingOrder, setCreatingOrder] = useState(false);
-  const [publishingHollie, setPublishingHollie] = useState(false);
   const [showAgreement, setShowAgreement] = useState(false);
   const [agreementData, setAgreementData] = useState<{ signedAt: string | null; signatureData: string | null } | null>(null);
   const [loadingAgreement, setLoadingAgreement] = useState(false);
@@ -728,76 +724,6 @@ function MemberDetailPanel({ member, onClose, refetch }: { member: MemberStats; 
         <Package className="w-4 h-4 mr-2" />
         {creatingOrder ? 'Creating...' : 'Needs Tracking Number'}
       </Button>
-
-      {member.id === 'c133a7dd-ab6f-4c0b-af79-68b81c1c20db' && (
-        <Button
-          variant="outline"
-          className="w-full"
-          disabled={publishingHollie}
-          onClick={async () => {
-            setPublishingHollie(true);
-            try {
-              const { data, error } = await supabase.functions.invoke('impersonate-user', {
-                body: { target_user_id: member.id },
-              });
-              if (error || !data?.access_token) throw new Error(error?.message || 'Could not open Hollie’s website account');
-              const endpoint = import.meta.env.VITE_SUPABASE_URL.replace(/\/$/, '');
-              const headers = {
-                apikey: import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY,
-                Authorization: `Bearer ${data.access_token}`,
-              };
-              const query = new URL(`${endpoint}/rest/v1/member_websites`);
-              query.searchParams.set('select', 'site_slug,editor_drafts,published_pages');
-              query.searchParams.set('user_id', `eq.${member.id}`);
-              const siteResponse = await fetch(query, { headers });
-              if (!siteResponse.ok) throw new Error('Could not load Hollie’s published website');
-              const [site] = await siteResponse.json() as Array<{
-                site_slug: string;
-                editor_drafts: { guided?: GuidedWebsiteAnswers } | null;
-                published_pages: Record<string, string> | null;
-              }>;
-              const answers = site?.editor_drafts?.guided;
-              const published = site?.published_pages;
-              if (!answers || !published?.['/'] || !published?.['/hair-loss-solutions/']) {
-                throw new Error('Hollie’s saved website is incomplete; nothing was published');
-              }
-              const oldHome = new DOMParser().parseFromString(published['/'], 'text/html');
-              const serviceDetails = [...oldHome.querySelectorAll('.service-card')].map(card => ({
-                name: card.querySelector('h3')?.textContent?.trim() || '',
-                description: card.querySelector('p')?.textContent?.trim() || '',
-              }));
-              const home = personalizedHollieStylistHtml(
-                hollieStylistSource,
-                new URL('/website-previews/hollie-stylist/index.html', window.location.origin).href,
-                answers,
-                'home',
-                './',
-                serviceDetails,
-              );
-              const publishResponse = await fetch(`${endpoint}/functions/v1/website-publish`, {
-                method: 'POST',
-                headers: { ...headers, 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                  siteSlug: site.site_slug,
-                  pages: [
-                    { path: '/', html: home },
-                    { path: '/hair-loss-solutions/', html: published['/hair-loss-solutions/'] },
-                  ],
-                }),
-              });
-              const result = await publishResponse.json();
-              if (!publishResponse.ok || !result?.success) throw new Error(result?.error || 'Could not publish Hollie’s website');
-              toast.success('Hollie’s corrected website is published');
-            } catch (err) {
-              toast.error(err instanceof Error ? err.message : 'Could not publish Hollie’s website');
-            } finally {
-              setPublishingHollie(false);
-            }
-          }}
-        >
-          {publishingHollie ? 'Publishing Hollie’s website…' : 'Republish Hollie’s corrected website'}
-        </Button>
-      )}
 
       {/* View as User Button */}
       <Button 
