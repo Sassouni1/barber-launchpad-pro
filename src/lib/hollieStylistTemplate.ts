@@ -51,6 +51,10 @@ export function personalizedHollieStylistHtml(
     style.id = 'hollie-womens-cut-fit';
     style.textContent = `.service-card img[alt="Illustrative photo for Women's Cuts"] { height:auto; aspect-ratio:auto; object-fit:contain; } @media (max-width:900px) { .meet-copy h2 { font-size:36px; line-height:1.08; margin-bottom:24px; } }`;
     if (!style.isConnected) doc.head.append(style);
+    const heroStyle = doc.querySelector<HTMLStyleElement>('#hollie-hero-mobile-spacing') || doc.createElement('style');
+    heroStyle.id = 'hollie-hero-mobile-spacing';
+    heroStyle.textContent = '@media (max-width:900px) { .hero { min-height:0; } .hero-content { padding-bottom:50px; } }';
+    if (!heroStyle.isConnected) doc.head.append(heroStyle);
   }
   const name = answers.businessName.trim() || 'Hair By Hollie';
   const owner = answers.ownerName.trim() || 'Hollie Fuentes';
