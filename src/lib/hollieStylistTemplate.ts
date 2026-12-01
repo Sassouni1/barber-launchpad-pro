@@ -154,30 +154,35 @@ export function personalizedHollieStylistHtml(
     }
     const listedServices = parseGuidedServices(answers.services);
     setText('.rates h2', listedServices.some(service => service.price) ? 'SERVICES & PRICING' : 'SERVICE MENU');
-    const ratesImage = doc.querySelector<HTMLImageElement>('.rates-grid > img');
-    if (ratesImage) ratesImage.alt = 'Haircut examples';
-    const prices = doc.querySelector('.price-list');
-    if (prices) {
-      prices.replaceChildren();
+    const ratesGrid = doc.querySelector('.rates-grid');
+    if (ratesGrid) {
+      ratesGrid.classList.add('hollie-service-tiles');
+      ratesGrid.replaceChildren();
       let hasUnpricedService = false;
       for (const service of listedServices) {
-        const row = doc.createElement('p');
-        const label = doc.createElement('span'); label.textContent = service.name;
-        const line = doc.createElement('i');
-        row.append(label, line);
+        const content = serviceContent[service.name.toLowerCase()];
+        const savedDescription = serviceDetails.find(item => item.name.trim().toLowerCase() === service.name.toLowerCase())?.description;
+        const description = limitServiceDescription(savedDescription)
+          || content?.description
+          || template2ServiceContent(content?.catalogName || service.name)?.description
+          || `${service.name} tailored to your hair and goals. Call ${owner} to discuss the service.`;
+        const tile = doc.createElement('article'); tile.className = 'hollie-service-tile';
+        const title = doc.createElement('h3'); title.textContent = service.name;
+        const copy = doc.createElement('p'); copy.textContent = description.split(/(?<=[.!?])\s+/)[0];
+        tile.append(title, copy);
         if (service.price) {
-          const price = doc.createElement('b'); price.textContent = service.price;
-          row.append(price);
+          const price = doc.createElement('strong'); price.textContent = service.price;
+          tile.append(price);
         } else {
           hasUnpricedService = true;
         }
-        prices.append(row);
+        ratesGrid.append(tile);
       }
       if (hasUnpricedService) {
         const note = doc.createElement('p');
-        note.className = 'pricing-note';
+        note.className = 'hollie-pricing-note';
         note.textContent = 'Call Hollie for current pricing.';
-        prices.append(note);
+        ratesGrid.after(note);
       }
     }
     const meetImage = doc.querySelector<HTMLImageElement>('.meet-grid > img');
@@ -253,6 +258,9 @@ export function personalizedHollieStylistHtml(
   const pricingStyle = doc.createElement('style');
   pricingStyle.textContent = '.price-list p.pricing-note{display:block;border:0;margin-top:18px;color:#8b6b40;font:400 18px/1.4 Barlow,sans-serif;text-align:left}';
   doc.head.append(pricingStyle);
+  const tileStyle = doc.createElement('style');
+  tileStyle.textContent = '.rates{min-height:0}.rates h2{margin-left:0;margin-bottom:35px}.rates-grid.hollie-service-tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:22px;height:auto}.hollie-service-tile{min-height:136px;box-sizing:border-box;padding:18px;border:1px solid rgba(0,0,0,.08);border-radius:14px;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.04)}.hollie-service-tile h3{margin:0 0 8px;font:700 17px/1.25 system-ui,-apple-system,"Helvetica Neue",Arial,sans-serif}.hollie-service-tile p{margin:0;font:400 14.4px/1.45 system-ui,-apple-system,"Helvetica Neue",Arial,sans-serif}.hollie-service-tile strong{display:block;margin-top:12px;color:#8b6b40;font:700 15px/1.3 system-ui,-apple-system,"Helvetica Neue",Arial,sans-serif}.hollie-pricing-note{margin:18px 0 0;color:#8b6b40;text-align:center;font:400 17px/1.4 Barlow,sans-serif}.rates-actions{margin-top:24px}@media(max-width:1100px){.rates-grid.hollie-service-tiles{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:650px){.rates-grid.hollie-service-tiles{grid-template-columns:1fr;gap:14px}.rates h2{margin-left:0}}';
+  doc.head.append(tileStyle);
   if (!siteRoot) {
     const previewNavigation = doc.createElement('script');
     previewNavigation.textContent = `document.addEventListener('click',function(e){const a=e.target.closest('a[data-guided-page]');if(a){e.preventDefault();parent.postMessage({type:'guided-template-page',page:a.dataset.guidedPage},'*')}});`;
