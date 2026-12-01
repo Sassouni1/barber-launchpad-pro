@@ -17,7 +17,7 @@ const serviceContent: Record<string, { catalogName?: string; description?: strin
     image: 'highlights.png',
     description: 'Add brightness around your face, part, and crown with highlights placed where they make the most impact. A partial service refreshes your look while keeping the rest of your color natural.',
   },
-  "women's cuts": { catalogName: 'haircuts and trims', image: 'assets/hollie-womens-cut.webp' },
+  "women's cuts": { catalogName: 'haircuts and trims', image: 'https://ynooatjtgstgwfssnira.supabase.co/storage/v1/object/sign/website-assets/c133a7dd-ab6f-4c0b-af79-68b81c1c20db/hollie-womens-cut-20261201.webp?token=eyJraWQiOiI4NjNlZWVlOS0xNmE1LTQ3ZTYtYTZlMy1mMzFhY2QwODY4ZDIiLCJhbGciOiJIUzI1NiJ9.eyJ1cmwiOiJ3ZWJzaXRlLWFzc2V0cy9jMTMzYTdkZC1hYjZmLTRjMGItYWY3OS02OGI4MWMxYzIwZGIvaG9sbGllLXdvbWVucy1jdXQtMjAyNjEyMDEud2VicCIsInNjb3BlIjoiZG93bmxvYWQiLCJpYXQiOjE3OTYxNTc1NTUsImV4cCI6MjExMTUxNzU1NX0.aFd9-_G0Yr64l6gGaRZvtqFDYTp4uEZKXjZBXaJn2eM' },
   'full highlights': {
     image: 'halos.webp',
     description: 'Bring dimension throughout your hair with highlights from crown to underneath. Choose a soft blend or brighter contrast, then finish with a tone that suits your cut and natural color.',
@@ -138,9 +138,11 @@ export function personalizedHollieStylistHtml(
         const article = doc.createElement('article');
         article.className = 'service-card';
         const image = doc.createElement('img');
-        image.src = content?.image?.startsWith('assets/')
-          ? new URL(content.image, baseUrl).href
-          : new URL(`/website-previews/template-2/service-images/${content?.image || 'haircut.jpg'}`, baseUrl).href;
+        image.src = content?.image?.startsWith('http')
+          ? content.image
+          : content?.image?.startsWith('assets/')
+            ? new URL(content.image, baseUrl).href
+            : new URL(`/website-previews/template-2/service-images/${content?.image || 'haircut.jpg'}`, baseUrl).href;
         image.alt = `Illustrative photo for ${service.name}`;
         const body = doc.createElement('div');
         const heading = doc.createElement('h3'); heading.textContent = service.name;
