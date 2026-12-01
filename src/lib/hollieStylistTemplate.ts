@@ -187,8 +187,8 @@ export function personalizedHollieStylistHtml(
     }
     const meetImage = doc.querySelector<HTMLImageElement>('.meet-grid > img');
     if (meetImage) {
-      meetImage.src = new URL('assets/hollie-profile.jpg', baseUrl).href;
-      meetImage.alt = owner;
+      meetImage.src = new URL('assets/hollie-cutting-hair-working.png', baseUrl).href;
+      meetImage.alt = `${owner} cutting a client's hair`;
     }
     setText('.meet-copy h2', `MEET ${owner.toUpperCase()}`);
     const meetCopy = doc.querySelector('.meet-copy');
@@ -261,6 +261,9 @@ export function personalizedHollieStylistHtml(
   const tileStyle = doc.createElement('style');
   tileStyle.textContent = '.rates{min-height:0}.rates h2{margin-left:0;margin-bottom:35px}.rates-grid.hollie-service-tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:22px;height:auto}.hollie-service-tile{min-height:136px;box-sizing:border-box;padding:18px;border:1px solid rgba(0,0,0,.08);border-radius:14px;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.04)}.hollie-service-tile h3{margin:0 0 8px;font:700 17px/1.25 system-ui,-apple-system,"Helvetica Neue",Arial,sans-serif}.hollie-service-tile p{margin:0;font:400 14.4px/1.45 system-ui,-apple-system,"Helvetica Neue",Arial,sans-serif}.hollie-service-tile strong{display:block;margin-top:12px;color:#8b6b40;font:700 15px/1.3 system-ui,-apple-system,"Helvetica Neue",Arial,sans-serif}.hollie-pricing-note{margin:18px 0 0;color:#8b6b40;text-align:center;font:400 17px/1.4 Barlow,sans-serif}.rates-actions{margin-top:24px}@media(max-width:1100px){.rates-grid.hollie-service-tiles{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:650px){.rates-grid.hollie-service-tiles{grid-template-columns:1fr;gap:14px}.rates h2{margin-left:0}}';
   doc.head.append(tileStyle);
+  const philosophyStyle = doc.createElement('style');
+  philosophyStyle.textContent = '.philosophy{height:auto;min-height:0;padding:50px 0 65px}@media(max-width:900px){.philosophy{padding:50px 0 60px}}';
+  doc.head.append(philosophyStyle);
   if (!siteRoot) {
     const previewNavigation = doc.createElement('script');
     previewNavigation.textContent = `document.addEventListener('click',function(e){const a=e.target.closest('a[data-guided-page]');if(a){e.preventDefault();parent.postMessage({type:'guided-template-page',page:a.dataset.guidedPage},'*')}});`;
