@@ -258,6 +258,9 @@ export function personalizedHollieStylistHtml(
   const mapStyle = doc.createElement('style');
   mapStyle.textContent = '.hollie-contact-map{display:block;width:100%;height:400px;border:0}@media(max-width:900px){.hollie-contact-map{height:360px}}';
   doc.head.append(mapStyle);
+  const photoBreakStyle = doc.createElement('style');
+  photoBreakStyle.textContent = '.logo-break{position:relative;isolation:isolate}.logo-break::before{content:"";position:absolute;inset:0;z-index:-1;background:rgba(0,0,0,.55)}';
+  doc.head.append(photoBreakStyle);
   if (!siteRoot) {
     const previewNavigation = doc.createElement('script');
     previewNavigation.textContent = `document.addEventListener('click',function(e){const a=e.target.closest('a[data-guided-page]');if(a){e.preventDefault();parent.postMessage({type:'guided-template-page',page:a.dataset.guidedPage},'*')}});`;
