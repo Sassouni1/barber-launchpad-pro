@@ -56,6 +56,7 @@ h1,h2,h3,p { margin-top:0; }
 .meet-grid > img { width:562px; height:562px; object-fit:cover; }
 .meet-copy { padding:15px 0 0 5px; }
 .meet-copy h2 { margin:0 0 62px; color:#000; font:500 50px/1 Oswald,sans-serif; }
+@media (max-width:900px) { .meet-copy h2 { font-size:36px; line-height:1.08; margin-bottom:24px; } }
 .meet-copy p { margin:0 0 28.6px; font:300 22px/28.6px Montserrat,Roboto,sans-serif; }
 .contact { height:528px; padding:35px 0 40px; background:var(--paper); }
 .contact-grid { display:grid; grid-template-columns:512px 1fr; }

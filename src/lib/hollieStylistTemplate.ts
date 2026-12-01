@@ -46,11 +46,11 @@ export function personalizedHollieStylistHtml(
   serviceDetails: Array<{ name: string; description?: string }> = [],
 ) {
   const doc = new DOMParser().parseFromString(html, 'text/html');
-  if (page === 'home' && !doc.querySelector('#hollie-womens-cut-fit')) {
-    const style = doc.createElement('style');
+  if (page === 'home') {
+    const style = doc.querySelector<HTMLStyleElement>('#hollie-womens-cut-fit') || doc.createElement('style');
     style.id = 'hollie-womens-cut-fit';
-    style.textContent = `.service-card img[alt="Illustrative photo for Women's Cuts"] { height:auto; aspect-ratio:auto; object-fit:contain; }`;
-    doc.head.append(style);
+    style.textContent = `.service-card img[alt="Illustrative photo for Women's Cuts"] { height:auto; aspect-ratio:auto; object-fit:contain; } @media (max-width:900px) { .meet-copy h2 { font-size:36px; line-height:1.08; margin-bottom:24px; } }`;
+    if (!style.isConnected) doc.head.append(style);
   }
   const name = answers.businessName.trim() || 'Hair By Hollie';
   const owner = answers.ownerName.trim() || 'Hollie Fuentes';
