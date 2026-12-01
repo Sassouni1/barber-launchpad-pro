@@ -216,22 +216,13 @@ export function personalizedHollieStylistHtml(
     }
     const oldMap = doc.querySelector('.contact-grid > img');
     if (oldMap) {
-      const location = doc.createElement('div');
-      location.className = 'hollie-location';
-      const locationLabel = doc.createElement('p');
-      locationLabel.className = 'hollie-location-label';
-      locationLabel.textContent = 'VISIT HOLLIE';
-      const locationName = doc.createElement('h3');
-      locationName.textContent = salonName;
-      const locationAddress = doc.createElement('p');
-      locationAddress.textContent = salonAddress;
-      const directions = doc.createElement('a');
-      directions.className = 'hollie-directions';
-      directions.href = `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(salonAddress)}`;
-      directions.textContent = 'Get directions ↗';
-      directions.target = '_blank'; directions.rel = 'noopener noreferrer';
-      location.append(locationLabel, locationName, locationAddress, directions);
-      oldMap.replaceWith(location);
+      const map = doc.createElement('iframe');
+      map.className = 'hollie-contact-map';
+      map.src = `https://www.google.com/maps?q=${encodeURIComponent(salonAddress)}&output=embed`;
+      map.title = `Map to ${salonName}`;
+      map.loading = 'lazy';
+      map.referrerPolicy = 'no-referrer-when-downgrade';
+      oldMap.replaceWith(map);
     }
   } else {
     const mobileHomeLink = doc.createElement('a');
@@ -264,6 +255,9 @@ export function personalizedHollieStylistHtml(
   const philosophyStyle = doc.createElement('style');
   philosophyStyle.textContent = '.philosophy{height:auto;min-height:0;padding:50px 0 65px}@media(max-width:900px){.philosophy{padding:50px 0 60px}}';
   doc.head.append(philosophyStyle);
+  const mapStyle = doc.createElement('style');
+  mapStyle.textContent = '.hollie-contact-map{display:block;width:100%;height:400px;border:0}@media(max-width:900px){.hollie-contact-map{height:360px}}';
+  doc.head.append(mapStyle);
   if (!siteRoot) {
     const previewNavigation = doc.createElement('script');
     previewNavigation.textContent = `document.addEventListener('click',function(e){const a=e.target.closest('a[data-guided-page]');if(a){e.preventDefault();parent.postMessage({type:'guided-template-page',page:a.dataset.guidedPage},'*')}});`;
