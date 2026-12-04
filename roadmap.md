@@ -158,3 +158,5 @@
 ## Certified-member Marketing Strategy Session
 - [x] Add the active HighLevel booking link only to confirmed certification success states, independent of download and directory enrollment.
 - [x] Verify pending versus earned preview states, desktop/mobile link behavior, and real provider slot duration/hours/days/14-day window without booking, deploying, publishing, or notifying members. Two focused tests plus 15 nearby regressions passed; signed-in 1280px/390px previews and 140 live provider slots checked.
+
+- [x] Release preflight: private QA screenshots + production revision diff (no publish)
