@@ -154,3 +154,7 @@
 ## Preview-only hair-system shipping adjustment
 - [x] Keep the legacy ordinary-order method and $50 Stripe price while labeling rush consistently, blocking supplier-local weekends before checkout side effects, and adding curl-perming notices.
 - [x] Cover Friday/Saturday and Sunday/Monday boundaries, standard/custom curls, multi-system orders, weekend standard shipping, and mocked checkout rejection; verify desktop/mobile preview without deployment, publication, supplier sends, or payments. 35 focused/regression tests plus frontend/function type checks pass; signed-in desktop and 390px Saturday/Sunday previews passed with checkout requests intercepted.
+
+## Certified-member Marketing Strategy Session
+- [x] Add the active HighLevel booking link only to confirmed certification success states, independent of download and directory enrollment.
+- [x] Verify pending versus earned preview states, desktop/mobile link behavior, and real provider slot duration/hours/days/14-day window without booking, deploying, publishing, or notifying members. Two focused tests plus 15 nearby regressions passed; signed-in 1280px/390px previews and 140 live provider slots checked.

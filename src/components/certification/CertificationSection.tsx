@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import { QuizProgressList } from './QuizProgressList';
 import { CertificationModal, type CertificationSubmissionPayload } from './CertificationModal';
 import { DirectoryEnrollmentStep } from './DirectoryEnrollmentStep';
+import { MarketingStrategySessionLink } from './MarketingStrategySessionLink';
 import {
   useCertificationEligibility,
   useCertificationPhotos,
@@ -308,6 +309,9 @@ export function CertificationSection({ courseId }: CertificationSectionProps) {
             </div>
           )}
 
+          <div className="mt-4">
+            <MarketingStrategySessionLink certificationId={existingCertification.id} />
+          </div>
 
           {/* Admin Position Controls */}
           {showAdminControls && layout && (

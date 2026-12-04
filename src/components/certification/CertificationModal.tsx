@@ -6,6 +6,7 @@ import { Input } from '@/components/ui/input';
 import { Progress } from '@/components/ui/progress';
 import { Loader2, Award, Sparkles, ChevronDown, ChevronUp, MapPin, Building2 } from 'lucide-react';
 import { useMarkCertificateDownloaded } from '@/hooks/useCertification';
+import { MarketingStrategySessionLink } from './MarketingStrategySessionLink';
 import { cn } from '@/lib/utils';
 
 export interface CertificateShippingAddress {
@@ -581,6 +582,7 @@ export function CertificationModal({
               <p className="text-xs text-center text-muted-foreground">
                 Congratulations on completing your Hair System Mastery certification!
               </p>
+              <MarketingStrategySessionLink certificationId={certificationId} />
             </div>
           )}
         </div>

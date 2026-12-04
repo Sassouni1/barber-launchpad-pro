@@ -39,6 +39,7 @@ import { cn } from '@/lib/utils';
 import { PhotoUploader } from './PhotoUploader';
 import { QuizProgressList } from './QuizProgressList';
 import { CertificationModal, type CertificationSubmissionPayload } from './CertificationModal';
+import { MarketingStrategySessionLink } from './MarketingStrategySessionLink';
 import { BUSINESS_MASTERY_WELCOME_PENDING_KEY } from '@/components/courses/BusinessMasteryWelcome';
 
 interface Level1CertModalProps {
@@ -640,6 +641,8 @@ export function Level1CertModal({ isOpen, onClose, openEditForm = false }: Level
                     {issueCertification.isPending ? 'Regenerating...' : 'Edit Certificate'}
                   </Button>
                 </div>
+
+                <MarketingStrategySessionLink certificationId={existingCertification?.id} />
 
                 {showAdminControls && (
                   <div className="space-y-3 overflow-hidden">
