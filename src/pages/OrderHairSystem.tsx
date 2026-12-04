@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { loadStripe, type Stripe } from "@stripe/stripe-js";
 import { EmbeddedCheckout, EmbeddedCheckoutProvider } from "@stripe/react-stripe-js";
 import {
+  AlertTriangle,
   ArrowLeft,
   ArrowRight,
   Check,
@@ -120,6 +121,25 @@ const systemPriceLines = (system: SystemDetails, orderNumber: number): PriceLine
   else if (system.curl !== "Standard") lines.push({ label: `Order ${orderNumber}: ${system.curl} curl add-on`, amount: 30 });
   return lines;
 };
+
+const [permBeforeDays, permAfterDays] = PERM_PROCESSING_MESSAGE.replace(/^Note:\s*/, "").split("3 days");
+
+function PermProcessingCallout() {
+  return (
+    <div
+      role="note"
+      aria-live="polite"
+      className="flex items-start gap-3 rounded-xl border-2 border-primary bg-primary/20 px-4 py-3.5 text-sm leading-relaxed text-foreground sm:text-base"
+    >
+      <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-primary" aria-hidden="true" />
+      <p className="font-medium">
+        <strong className="font-bold text-primary">Note:</strong> {permBeforeDays}
+        <strong className="font-bold text-primary">3 days</strong>
+        {permAfterDays}
+      </p>
+    </div>
+  );
+}
 
 function Picker({
   label,
@@ -834,8 +854,11 @@ export default function OrderHairSystem() {
                       </p>
                     )}
                     {isPermedCurl(system.curl) && (
+                      <PermProcessingCallout />
+                    )}
+                    {isPermedCurl(system.curl) && rushSelected && (
                       <p aria-live="polite" className="rounded-lg border border-primary/30 bg-primary/10 px-3 py-2 text-sm font-medium text-primary">
-                        {rushSelected ? RUSH_PERM_PROCESSING_MESSAGE : PERM_PROCESSING_MESSAGE}
+                        {RUSH_PERM_PROCESSING_MESSAGE}
                       </p>
                     )}
                   </div>
@@ -1122,6 +1145,7 @@ export default function OrderHairSystem() {
                 <span className="mt-1 block text-muted-foreground">Optional. You can use or change your saved card on your next order.</span>
               </span>
             </label>
+            {orderHasPermedCurl && <PermProcessingCallout />}
             <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-between">
               <Button variant="outline" onClick={() => setStep("delivery")}>
                 <ArrowLeft className="mr-2 h-4 w-4" /> Back

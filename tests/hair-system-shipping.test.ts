@@ -3,6 +3,7 @@ import {
   hasPermedCurl,
   isPermedCurl,
   isRushShippingAvailable,
+  PERM_PROCESSING_MESSAGE,
   RUSH_PERM_PROCESSING_MESSAGE,
   RUSH_SHIPPING_METHOD,
   RUSH_SHIPPING_UNAVAILABLE_MESSAGE,
@@ -73,6 +74,7 @@ describe("curl processing rules", () => {
     expect(RUSH_SHIPPING_METHOD).toBe("Rush Ship (3 Days) · $50");
     expect(shippingMethodLabel(RUSH_SHIPPING_METHOD)).toBe("Rush Shipping (3 Days)");
     expect(shippingMethodLabel(STANDARD_SHIPPING_METHOD)).toBe(STANDARD_SHIPPING_METHOD);
+    expect(PERM_PROCESSING_MESSAGE).toBe("Note: Custom curl patterns add 3 days of processing for perming.");
     expect(RUSH_PERM_PROCESSING_MESSAGE).toContain("adds 3 days of processing");
   });
 });

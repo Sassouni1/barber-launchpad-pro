@@ -3,7 +3,7 @@ export const STANDARD_SHIPPING_METHOD = "Shipping · $10";
 export const RUSH_SHIPPING_METHOD = "Rush Ship (3 Days) · $50";
 export const RUSH_SHIPPING_LABEL = "Rush Shipping (3 Days)";
 export const RUSH_SHIPPING_UNAVAILABLE_MESSAGE = "Rush shipping is unavailable right now. Please choose standard shipping or check back on the next shipping day.";
-export const PERM_PROCESSING_MESSAGE = "Custom curl patterns add 3 days of processing for perming.";
+export const PERM_PROCESSING_MESSAGE = "Note: Custom curl patterns add 3 days of processing for perming.";
 export const RUSH_PERM_PROCESSING_MESSAGE = "Rush shipping speeds up transit, but your curl pattern still adds 3 days of processing.";
 
 const supplierWeekday = new Intl.DateTimeFormat("en-US", {
