@@ -35,6 +35,19 @@ import hairCurls from "@/assets/hair-curl-patterns.png";
 import hairBaseLace from "@/assets/hair-base-lace.png";
 import hairBaseSkin from "@/assets/hair-base-skin.png";
 import waveUnit from "@/assets/wave-unit.png";
+import {
+  hasPermedCurl,
+  isPermedCurl,
+  isRushShippingAvailable,
+  PERM_PROCESSING_MESSAGE,
+  RUSH_PERM_PROCESSING_MESSAGE,
+  RUSH_SHIPPING_LABEL,
+  RUSH_SHIPPING_METHOD,
+  RUSH_SHIPPING_UNAVAILABLE_MESSAGE,
+  shippingMethodLabel,
+  shippingSelectionError,
+  STANDARD_SHIPPING_METHOD,
+} from "../../supabase/functions/_shared/hairSystemShipping";
 
 type Step = "specs" | "delivery" | "review" | "payment" | "success";
 const STRIPE_PUBLISHABLE_KEY = import.meta.env.VITE_STRIPE_PUBLISHABLE_KEY as string | undefined;
@@ -508,6 +521,9 @@ export default function OrderHairSystem() {
     !form.shippingSpeed ||
     ![form.address1, form.city, form.state].every((value) => value.trim()) ||
     !/^\d{5}(-\d{4})?$/.test(form.zip.trim());
+  const rushShippingAvailable = isRushShippingAvailable();
+  const rushSelected = form.shippingSpeed === RUSH_SHIPPING_METHOD;
+  const orderHasPermedCurl = hasPermedCurl(systems);
 
   const goDelivery = () => {
     if (!form.barberFirstName.trim() || !form.barberLastName.trim() || !form.barberPhone.trim() || systems.some(missingSystemDetails)) {
@@ -520,15 +536,22 @@ export default function OrderHairSystem() {
     setStep("delivery");
   };
   const goReview = () => {
-    if (missingDeliveryDetails) {
+    const shippingError = shippingSelectionError(form.shippingSpeed);
+    if (missingDeliveryDetails || shippingError) {
       setAttemptedStep("delivery");
-      return toast.error("Choose a shipping preference and add a complete shipping address and valid ZIP code.");
+      return toast.error(shippingError || "Choose a shipping preference and add a complete shipping address and valid ZIP code.");
     }
     setAttemptedStep(null);
     setStep("review");
   };
   const submit = async () => {
     if (!user) return;
+    const shippingError = shippingSelectionError(form.shippingSpeed);
+    if (shippingError) {
+      setAttemptedStep("delivery");
+      setStep("delivery");
+      return toast.error(shippingError);
+    }
     if (!getStripe()) {
       toast.error("Card payments are not configured yet. Please contact Barber Launch support.");
       return;
@@ -572,7 +595,7 @@ export default function OrderHairSystem() {
     ...(form.shippingSpeed
       ? [
           form.shippingSpeed.startsWith("Rush")
-            ? { label: "Rush shipping (3 days)", amount: 50 }
+            ? { label: RUSH_SHIPPING_LABEL, amount: 50 }
             : { label: "Shipping", amount: 10 },
         ]
       : []),
@@ -810,6 +833,11 @@ export default function OrderHairSystem() {
                         Curly added to this order · $30
                       </p>
                     )}
+                    {isPermedCurl(system.curl) && (
+                      <p aria-live="polite" className="rounded-lg border border-primary/30 bg-primary/10 px-3 py-2 text-sm font-medium text-primary">
+                        {rushSelected ? RUSH_PERM_PROCESSING_MESSAGE : PERM_PROCESSING_MESSAGE}
+                      </p>
+                    )}
                   </div>
                 ))}
               </div>
@@ -871,11 +899,37 @@ export default function OrderHairSystem() {
               <Picker
                 label="Shipping preference"
                 value={form.shippingSpeed}
-                onChange={change("shippingSpeed")}
-                options={["Shipping · $10", "Rush Ship (3 Days) · $50"]}
+                onChange={(value) => {
+                  if (value === RUSH_SHIPPING_METHOD && !isRushShippingAvailable()) {
+                    return toast.error(RUSH_SHIPPING_UNAVAILABLE_MESSAGE);
+                  }
+                  change("shippingSpeed")(value);
+                }}
+                options={[
+                  STANDARD_SHIPPING_METHOD,
+                  ...(rushShippingAvailable ? [RUSH_SHIPPING_METHOD] : []),
+                ]}
+                displayOption={(option) =>
+                  option === RUSH_SHIPPING_METHOD ? (
+                    <>
+                      <span className="block">{RUSH_SHIPPING_LABEL}</span>
+                      <span className="mt-2 block text-sm font-normal text-muted-foreground">$50</span>
+                    </>
+                  ) : option
+                }
                 variant="cards"
                 invalid={attemptedStep === "delivery" && !form.shippingSpeed}
               />
+              {!rushShippingAvailable && (
+                <p role="status" className="rounded-lg border border-primary/30 bg-primary/10 px-3 py-2 text-sm font-medium text-primary">
+                  {RUSH_SHIPPING_UNAVAILABLE_MESSAGE}
+                </p>
+              )}
+              {rushSelected && orderHasPermedCurl && (
+                <p aria-live="polite" className="rounded-lg border border-primary/30 bg-primary/10 px-3 py-2 text-sm font-medium text-primary">
+                  {RUSH_PERM_PROCESSING_MESSAGE}
+                </p>
+              )}
               <Field
                 label="Street address"
                 id="address1"
@@ -1013,10 +1067,15 @@ export default function OrderHairSystem() {
                     {form.city}, {form.state} {form.zip}
                     <br />
                     <span className="text-muted-foreground">
-                      {form.shippingSpeed}
+                      {shippingMethodLabel(form.shippingSpeed)}
                     </span>
                   </p>
                 </div>
+                {rushSelected && orderHasPermedCurl && (
+                  <p aria-live="polite" className="mt-4 rounded-lg border border-primary/30 bg-primary/10 px-3 py-2 text-sm font-medium text-primary">
+                    {RUSH_PERM_PROCESSING_MESSAGE}
+                  </p>
+                )}
                 {form.notes && (
                   <p className="mt-4 border-t border-border pt-4 text-sm">
                     <span className="text-muted-foreground">Notes: </span>

@@ -150,3 +150,7 @@
 - [x] Domain checkout: linked customer, explicit saved-card or new-card choice with opt-in save, exact total confirmation; checkout guard stays off.
 - [x] Webhook attaches customer/approved card only after full payment match; registration idempotency preserved; tests for cross-member, ambiguity, fallback, stale price, duplicates, failed registration.
 - [ ] Hold: apply migration, deploy functions, publish — waits on owner diff review.
+
+## Preview-only hair-system shipping adjustment
+- [x] Keep the legacy ordinary-order method and $50 Stripe price while labeling rush consistently, blocking supplier-local weekends before checkout side effects, and adding curl-perming notices.
+- [x] Cover Friday/Saturday and Sunday/Monday boundaries, standard/custom curls, multi-system orders, weekend standard shipping, and mocked checkout rejection; verify desktop/mobile preview without deployment, publication, supplier sends, or payments. 35 focused/regression tests plus frontend/function type checks pass; signed-in desktop and 390px Saturday/Sunday previews passed with checkout requests intercepted.
