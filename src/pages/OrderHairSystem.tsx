@@ -122,7 +122,7 @@ const systemPriceLines = (system: SystemDetails, orderNumber: number): PriceLine
   return lines;
 };
 
-const [permBeforeDays, permAfterDays] = PERM_PROCESSING_MESSAGE.replace(/^Note:\s*/, "").split("4 days");
+const [permBeforeHighlight, permAfterHighlight] = PERM_PROCESSING_MESSAGE.replace(/^Note:\s*/, "").split("4 days of processing");
 
 function PermProcessingCallout() {
   return (
@@ -133,9 +133,9 @@ function PermProcessingCallout() {
     >
       <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-primary" aria-hidden="true" />
       <p className="font-medium">
-        <strong className="font-bold text-primary">Note:</strong> {permBeforeDays}
-        <strong className="font-bold text-primary">4 days</strong>
-        {permAfterDays}
+        <strong className="font-bold text-primary">Note:</strong> {permBeforeHighlight}
+        <strong className="font-bold text-primary">4 days of processing</strong>
+        {permAfterHighlight}
       </p>
     </div>
   );
@@ -247,6 +247,7 @@ function CurlPicker({
   return (
     <div className="space-y-2">
       <Label>Curl pattern</Label>
+      <PermProcessingCallout />
       {!showChoices && value && (
         <button
           type="button"
@@ -853,9 +854,6 @@ export default function OrderHairSystem() {
                         Curly added to this order · $30
                       </p>
                     )}
-                    {isPermedCurl(system.curl) && (
-                      <PermProcessingCallout />
-                    )}
                     {isPermedCurl(system.curl) && rushSelected && (
                       <p aria-live="polite" className="rounded-lg border border-primary/30 bg-primary/10 px-3 py-2 text-sm font-medium text-primary">
                         {RUSH_PERM_PROCESSING_MESSAGE}
@@ -936,6 +934,7 @@ export default function OrderHairSystem() {
                   option === RUSH_SHIPPING_METHOD ? (
                     <>
                       <span className="block">{RUSH_SHIPPING_LABEL}</span>
+                      <span className="mt-1 block text-xs font-normal text-muted-foreground">Transit time only</span>
                       <span className="mt-2 block text-sm font-normal text-muted-foreground">$50</span>
                     </>
                   ) : option
@@ -949,9 +948,14 @@ export default function OrderHairSystem() {
                 </p>
               )}
               {rushSelected && orderHasPermedCurl && (
-                <p aria-live="polite" className="rounded-lg border border-primary/30 bg-primary/10 px-3 py-2 text-sm font-medium text-primary">
-                  {RUSH_PERM_PROCESSING_MESSAGE}
-                </p>
+                <div
+                  role="note"
+                  aria-live="polite"
+                  className="flex items-start gap-3 rounded-xl border-2 border-primary bg-primary/20 px-4 py-3.5 text-sm font-medium leading-relaxed text-foreground sm:text-base"
+                >
+                  <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-primary" aria-hidden="true" />
+                  <p>{RUSH_PERM_PROCESSING_MESSAGE}</p>
+                </div>
               )}
               <Field
                 label="Street address"
@@ -1091,6 +1095,7 @@ export default function OrderHairSystem() {
                     <br />
                     <span className="text-muted-foreground">
                       {shippingMethodLabel(form.shippingSpeed)}
+                      {rushSelected ? " · Transit time only" : ""}
                     </span>
                   </p>
                 </div>
