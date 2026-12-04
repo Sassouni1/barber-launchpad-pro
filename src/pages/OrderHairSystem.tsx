@@ -122,7 +122,7 @@ const systemPriceLines = (system: SystemDetails, orderNumber: number): PriceLine
   return lines;
 };
 
-const [permBeforeDays, permAfterDays] = PERM_PROCESSING_MESSAGE.replace(/^Note:\s*/, "").split("3 days");
+const [permBeforeDays, permAfterDays] = PERM_PROCESSING_MESSAGE.replace(/^Note:\s*/, "").split("4 days");
 
 function PermProcessingCallout() {
   return (
@@ -134,7 +134,7 @@ function PermProcessingCallout() {
       <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-primary" aria-hidden="true" />
       <p className="font-medium">
         <strong className="font-bold text-primary">Note:</strong> {permBeforeDays}
-        <strong className="font-bold text-primary">3 days</strong>
+        <strong className="font-bold text-primary">4 days</strong>
         {permAfterDays}
       </p>
     </div>
