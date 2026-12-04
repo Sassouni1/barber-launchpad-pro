@@ -1,26 +1,31 @@
-# Diagnose "can't confirm advertising access" for Page 822371197628991 (read-only)
+# Marketing Strategy Session reminders: supported route
 
-## What is already established
-- Saved result for this Page (checked 01:01:12 UTC): status `error`, no request timestamp, connection `connected`. No partner request was sent.
-- In the live code, this exact message only appears in one case:
-  - The Page-token reads worked: the ownership read did not show Barber Launch, and the Page's partner list loaded without Barber Launch on it.
-  - The Barber Launch server-side read of `GET /1832826473434326/client_pages` failed. The grant then stops before any POST.
-- So the failed prerequisite is the server-token `client_pages` read. The Page token, Page selection and full-control check all passed.
-- `META_ADS_ACCESS_TOKEN` is configured by name. Its value was not read. This path saves no Meta error code, and the function logs only show a boot line. So the code isn't recorded yet. It will be one of these:
-  - `-1`: the token is blank or invalid after trimming.
-  - `190`: the token is expired or invalid.
-  - `10`, `200`–`299` or `100`: missing `business_management` permission or business access.
-  - `4`, `17`, `32`, `613` or `80001`: rate limit.
-  - HTTP `0`: Facebook could not be reached.
+## Findings (verified this turn)
+- No backend function consumes HighLevel appointment events. Nothing references AppointmentCreate/Update or calendar webhooks; `barber-launch-booking-bridge` is an unrelated booking-link finder.
+- No approved app-email path exists: no email domain is configured for this project and no app-email templates or send function exist.
+- Scheduled jobs exist (overdue SMS reminders, credential checks), but they run at coarse intervals. There is no per-appointment minute scheduler, and none should be invented for a one-minute-before send.
+- HighLevel already owns this calendar (0NUwxgC6QeUBEr2Muwbo, location JVBUuL3dVwZahuGay9T1), its booking timezone, reschedule/cancel state and the existing Google invite.
 
-## Step to get the exact code (read-only, needs your approval)
-1. Sign in the preview as the dedicated Meta Review member (an approval card will name the account). Call `managed-ad-social` once with the existing read-only `probePageOwnership` action. It makes no database writes and no POST to Meta.
-2. Report only the sanitized `clientTasks` result (ok, HTTP status, Meta code and message) and the `agencies` result (ok, listsBarberLaunch). No tokens, no other clients' Page names or IDs.
-3. If `clientTasks.ok` is true now, the earlier failure was temporary. Report that and suggest pressing Check again.
+## Recommended route: HighLevel native workflow owns all timing
+Building this in Lovable would need a new verified webhook, email domain, queue and minute scheduler. That is the parallel comms stack Chris ruled out. HighLevel already has all the data and handles reschedules and cancellations natively.
 
-## Fix by result (you apply; nothing changed here)
-- **Code `-1` or `190`:** create a new long-lived System User token in Business 1832826473434326. Give it `business_management` and `ads_read`/`ads_management`, and assign it to the business. Put it in Project Settings -> Secrets as `META_ADS_ACCESS_TOKEN`. No redeploy is needed.
-- **Code `10`, `200`–`299` or `100` (permission):** give the token's System User admin access to the business plus `business_management`. Then replace the secret as above.
-- **Rate limit or HTTP `0`:** wait, then have the member press Check again. No change needed.
+Workflow built in HighLevel (location JVBUuL3dVwZahuGay9T1), dedicated to this one calendar:
+1. Trigger: Appointment Status = Booked/Confirmed, filtered to calendar 0NUwxgC6QeUBEr2Muwbo only.
+2. Confirmation email right away, using appointment merge fields: title, start date, start time, and timezone (contact/booking timezone).
+3. Wait until the appointment start time minus the offset, then send an email. Use one step each for same-day (for example 8:00 a.m. in the booking timezone), 1 hour before, and 1 minute before. Turn on "skip if the time has already passed".
+4. Turn on the HighLevel settings that remove the contact from the workflow on cancel and re-run it on reschedule. That way only the new time gets reminders, with no duplicates.
+5. Leave the calendar's Google Calendar invite settings and all other workflows unchanged.
 
-After any fix, the member presses Check again. Give advertising access sends one ADVERTISE request only when Barber Launch is still not listed.
+Lovable's role: only the member flow that already exists (the earned-only booking link, commit 940b170b). It is published through Lovable when Chris approves. No Lovable code changes for reminders.
+
+## Prerequisites (for Chris or a HighLevel admin)
+- HighLevel workflow editor access in location JVBUuL3dVwZahuGay9T1 and a verified HighLevel sending domain/email for that location.
+- Confirm the timezone merge field shows the attendee's booking timezone. Pacific business hours already come from the calendar's availability.
+- Book one internal test appointment in HighLevel (not done in this turn) to check the merge fields, the skip-elapsed behavior, and reschedule/cancel cleanup.
+- Publish the member booking-link change through Lovable when approved.
+
+## Alternative (not recommended)
+A Lovable-owned version would need, in order: an owned email domain set up and verified in Lovable, the app-email setup, a signed HighLevel appointment webhook stored per location, a reminders table keyed by appointment ID with cancel/reschedule handling, and a dispatcher that runs every minute. This duplicates what HighLevel already does, so it is only worth doing if Chris explicitly wants it.
+
+## Out of scope this turn
+No code, workflow, email, booking, deploy or publish actions.
