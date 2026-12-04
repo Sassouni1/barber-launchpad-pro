@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { loadStripe, type Stripe } from "@stripe/stripe-js";
 import { EmbeddedCheckout, EmbeddedCheckoutProvider } from "@stripe/react-stripe-js";
 import {
+  AlertTriangle,
   ArrowLeft,
   ArrowRight,
   Check,
@@ -35,6 +36,19 @@ import hairCurls from "@/assets/hair-curl-patterns.png";
 import hairBaseLace from "@/assets/hair-base-lace.png";
 import hairBaseSkin from "@/assets/hair-base-skin.png";
 import waveUnit from "@/assets/wave-unit.png";
+import {
+  hasPermedCurl,
+  isPermedCurl,
+  isRushShippingAvailable,
+  PERM_PROCESSING_MESSAGE,
+  RUSH_PERM_PROCESSING_MESSAGE,
+  RUSH_SHIPPING_LABEL,
+  RUSH_SHIPPING_METHOD,
+  RUSH_SHIPPING_UNAVAILABLE_MESSAGE,
+  shippingMethodLabel,
+  shippingSelectionError,
+  STANDARD_SHIPPING_METHOD,
+} from "../../supabase/functions/_shared/hairSystemShipping";
 
 type Step = "specs" | "delivery" | "review" | "payment" | "success";
 const STRIPE_PUBLISHABLE_KEY = import.meta.env.VITE_STRIPE_PUBLISHABLE_KEY as string | undefined;
@@ -107,6 +121,25 @@ const systemPriceLines = (system: SystemDetails, orderNumber: number): PriceLine
   else if (system.curl !== "Standard") lines.push({ label: `Order ${orderNumber}: ${system.curl} curl add-on`, amount: 30 });
   return lines;
 };
+
+const [permBeforeHighlight, permAfterHighlight] = PERM_PROCESSING_MESSAGE.replace(/^Note:\s*/, "").split("4 days of processing");
+
+function PermProcessingCallout() {
+  return (
+    <div
+      role="note"
+      aria-live="polite"
+      className="flex items-start gap-3 rounded-xl border-2 border-primary bg-primary/20 px-4 py-3.5 text-sm leading-relaxed text-foreground sm:text-base"
+    >
+      <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-primary" aria-hidden="true" />
+      <p className="font-medium">
+        <strong className="font-bold text-primary">Note:</strong> {permBeforeHighlight}
+        <strong className="font-bold text-primary">4 days of processing</strong>
+        {permAfterHighlight}
+      </p>
+    </div>
+  );
+}
 
 function Picker({
   label,
@@ -214,6 +247,7 @@ function CurlPicker({
   return (
     <div className="space-y-2">
       <Label>Curl pattern</Label>
+      <PermProcessingCallout />
       {!showChoices && value && (
         <button
           type="button"
@@ -508,6 +542,9 @@ export default function OrderHairSystem() {
     !form.shippingSpeed ||
     ![form.address1, form.city, form.state].every((value) => value.trim()) ||
     !/^\d{5}(-\d{4})?$/.test(form.zip.trim());
+  const rushShippingAvailable = isRushShippingAvailable();
+  const rushSelected = form.shippingSpeed === RUSH_SHIPPING_METHOD;
+  const orderHasPermedCurl = hasPermedCurl(systems);
 
   const goDelivery = () => {
     if (!form.barberFirstName.trim() || !form.barberLastName.trim() || !form.barberPhone.trim() || systems.some(missingSystemDetails)) {
@@ -520,15 +557,22 @@ export default function OrderHairSystem() {
     setStep("delivery");
   };
   const goReview = () => {
-    if (missingDeliveryDetails) {
+    const shippingError = shippingSelectionError(form.shippingSpeed);
+    if (missingDeliveryDetails || shippingError) {
       setAttemptedStep("delivery");
-      return toast.error("Choose a shipping preference and add a complete shipping address and valid ZIP code.");
+      return toast.error(shippingError || "Choose a shipping preference and add a complete shipping address and valid ZIP code.");
     }
     setAttemptedStep(null);
     setStep("review");
   };
   const submit = async () => {
     if (!user) return;
+    const shippingError = shippingSelectionError(form.shippingSpeed);
+    if (shippingError) {
+      setAttemptedStep("delivery");
+      setStep("delivery");
+      return toast.error(shippingError);
+    }
     if (!getStripe()) {
       toast.error("Card payments are not configured yet. Please contact Barber Launch support.");
       return;
@@ -572,7 +616,7 @@ export default function OrderHairSystem() {
     ...(form.shippingSpeed
       ? [
           form.shippingSpeed.startsWith("Rush")
-            ? { label: "Rush shipping (3 days)", amount: 50 }
+            ? { label: RUSH_SHIPPING_LABEL, amount: 50 }
             : { label: "Shipping", amount: 10 },
         ]
       : []),
@@ -810,6 +854,11 @@ export default function OrderHairSystem() {
                         Curly added to this order · $30
                       </p>
                     )}
+                    {isPermedCurl(system.curl) && rushSelected && (
+                      <p aria-live="polite" className="rounded-lg border border-primary/30 bg-primary/10 px-3 py-2 text-sm font-medium text-primary">
+                        {RUSH_PERM_PROCESSING_MESSAGE}
+                      </p>
+                    )}
                   </div>
                 ))}
               </div>
@@ -871,11 +920,43 @@ export default function OrderHairSystem() {
               <Picker
                 label="Shipping preference"
                 value={form.shippingSpeed}
-                onChange={change("shippingSpeed")}
-                options={["Shipping · $10", "Rush Ship (3 Days) · $50"]}
+                onChange={(value) => {
+                  if (value === RUSH_SHIPPING_METHOD && !isRushShippingAvailable()) {
+                    return toast.error(RUSH_SHIPPING_UNAVAILABLE_MESSAGE);
+                  }
+                  change("shippingSpeed")(value);
+                }}
+                options={[
+                  STANDARD_SHIPPING_METHOD,
+                  ...(rushShippingAvailable ? [RUSH_SHIPPING_METHOD] : []),
+                ]}
+                displayOption={(option) =>
+                  option === RUSH_SHIPPING_METHOD ? (
+                    <>
+                      <span className="block">{RUSH_SHIPPING_LABEL}</span>
+                      <span className="mt-1 block text-xs font-normal text-muted-foreground">Transit time only</span>
+                      <span className="mt-2 block text-sm font-normal text-muted-foreground">$50</span>
+                    </>
+                  ) : option
+                }
                 variant="cards"
                 invalid={attemptedStep === "delivery" && !form.shippingSpeed}
               />
+              {!rushShippingAvailable && (
+                <p role="status" className="rounded-lg border border-primary/30 bg-primary/10 px-3 py-2 text-sm font-medium text-primary">
+                  {RUSH_SHIPPING_UNAVAILABLE_MESSAGE}
+                </p>
+              )}
+              {rushSelected && orderHasPermedCurl && (
+                <div
+                  role="note"
+                  aria-live="polite"
+                  className="flex items-start gap-3 rounded-xl border-2 border-primary bg-primary/20 px-4 py-3.5 text-sm font-medium leading-relaxed text-foreground sm:text-base"
+                >
+                  <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-primary" aria-hidden="true" />
+                  <p>{RUSH_PERM_PROCESSING_MESSAGE}</p>
+                </div>
+              )}
               <Field
                 label="Street address"
                 id="address1"
@@ -1013,10 +1094,16 @@ export default function OrderHairSystem() {
                     {form.city}, {form.state} {form.zip}
                     <br />
                     <span className="text-muted-foreground">
-                      {form.shippingSpeed}
+                      {shippingMethodLabel(form.shippingSpeed)}
+                      {rushSelected ? " · Transit time only" : ""}
                     </span>
                   </p>
                 </div>
+                {rushSelected && orderHasPermedCurl && (
+                  <p aria-live="polite" className="mt-4 rounded-lg border border-primary/30 bg-primary/10 px-3 py-2 text-sm font-medium text-primary">
+                    {RUSH_PERM_PROCESSING_MESSAGE}
+                  </p>
+                )}
                 {form.notes && (
                   <p className="mt-4 border-t border-border pt-4 text-sm">
                     <span className="text-muted-foreground">Notes: </span>
@@ -1063,6 +1150,7 @@ export default function OrderHairSystem() {
                 <span className="mt-1 block text-muted-foreground">Optional. You can use or change your saved card on your next order.</span>
               </span>
             </label>
+            {orderHasPermedCurl && <PermProcessingCallout />}
             <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-between">
               <Button variant="outline" onClick={() => setStep("delivery")}>
                 <ArrowLeft className="mr-2 h-4 w-4" /> Back

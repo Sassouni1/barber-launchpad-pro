@@ -1,6 +1,7 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { fulfillPaidSession, hairSystemStripeKey, loadExpandedSession } from "../_shared/hairSystemFulfillment.ts";
 import { liveVerificationCheckout, cancelLiveVerification } from "../_shared/liveHairVerification.ts";
+import { shippingSelectionError } from "../_shared/hairSystemShipping.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -117,9 +118,10 @@ Deno.serve(async (req) => {
     const required = ["barberFirstName", "barberLastName", "barberPhone", "address1", "city", "state", "zip"];
     if (required.some((field) => !text(body[field]))) throw new Error("Please complete every required order field.");
     const shippingSpeed = text(body.shippingSpeed, 100);
-    if (!["Shipping · $10", "Rush Ship (3 Days) · $50"].includes(shippingSpeed)) {
-      throw new Error("Please choose a shipping preference.");
-    }
+    const shippingError = shippingSelectionError(shippingSpeed);
+    if (shippingError) throw new Error(shippingError);
+    // Weekend and tampered selections are rejected before drafts, customer
+    // records, Stripe calls, supplier delivery, or any other checkout side effect.
     if (!/^\d{5}(-\d{4})?$/.test(text(body.zip, 10))) throw new Error("Please provide a valid ZIP code.");
     const systems: Record<string, unknown>[] = Array.isArray(body.systems) && body.systems.length ? body.systems.slice(0, 12) : [body];
     if (systems.some((system) => !["color", "base", "length"].every((field) => text(system[field])))) throw new Error("Please complete each system's color, base, and length.");
