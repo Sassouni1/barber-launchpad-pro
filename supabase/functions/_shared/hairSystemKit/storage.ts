@@ -1,7 +1,7 @@
 import type { SupabaseClient } from 'https://esm.sh/@supabase/supabase-js@2';
-import { kitOrderRow, KIT_LOCATION, type KitEvidence } from './logic.ts';
+import { isGhlKitEvidence, kitOrderRow, kitPaymentReference, KIT_LOCATION, type AnyKitEvidence } from './logic.ts';
 
-// Server-only storage primitives. The activation gate remains disabled.
+// Server-only storage primitives and permanent delivery reservations.
 export function kitStorage(db: SupabaseClient) {
   return {
     async ensureRow(row: ReturnType<typeof kitOrderRow>): Promise<string> {
@@ -15,15 +15,20 @@ export function kitStorage(db: SupabaseClient) {
       }
       return data.id;
     },
-    async confirmVisible(id: string, e: KitEvidence): Promise<boolean> {
+    async confirmVisible(id: string, e: AnyKitEvidence): Promise<boolean> {
       const { data, error } = await db.from('orders').select('external_order_id,user_id,status,payment_reference,order_details').eq('id',id).single();
-      if (error || !data || data.external_order_id !== e.order.id || data.user_id !== null || data.status === 'pending_payment' || data.payment_reference !== `stripe:${e.payment.id}`) return false;
+      if (error || !data || data.external_order_id !== e.order.id || data.user_id !== null || data.status === 'pending_payment' || data.payment_reference !== kitPaymentReference(e)) return false;
       const expected = kitOrderRow(e).order_details;
       const d = data.order_details;
-      return d?.supplier_kit === true && d.ghl_location_id === KIT_LOCATION && d.phone === e.contact.phone
+      const common = d?.supplier_kit === true && d.ghl_location_id === KIT_LOCATION && d.phone === e.contact.phone
         && Object.entries(expected.shipping_address).every(([key,value]) => d.shipping_address?.[key] === value)
         && Array.isArray(d.order?.line_items) && d.order.line_items.length === expected.order.line_items.length
         && expected.order.line_items.every((item,index) => d.order.line_items[index]?.title === item.title && d.order.line_items[index]?.quantity === 1);
+      if (!common) return false;
+      if (!isGhlKitEvidence(e)) return true;
+      return d.payment_provider === 'ghl_payment_link' && d.ghl_transaction_id === e.payment.id
+        && d.ghl_payment_link_id === e.ghl.sourceId && d.ghl_product_id === e.ghl.productId
+        && d.shipping_address_source === 'GHL order contactSnapshot captured at purchase';
     },
     async reserve(locationId: string, orderId: string, rowId: string): Promise<boolean> {
       if (locationId !== KIT_LOCATION) throw new Error('location_mismatch');

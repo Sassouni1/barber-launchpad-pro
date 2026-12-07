@@ -2,7 +2,8 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { corsHeaders } from "../_shared/cors.ts";
 import { z } from 'npm:zod@3';
 import { relayCall, relayProbe, relayDefinitelyDidNotSend } from '../_shared/barberLaunchGhlRelay.ts';
-import { KIT_ENROLLMENT_OFFERS, processKit } from './logic.ts';
+import { KIT_ENROLLMENT_OFFERS, processKit, qualifyGhlKit } from './logic.ts';
+import { GHL_RECOVERY_ORDER_IDS, ghlRecoveryAllowed, readGhlEvidence } from '../_shared/hairSystemKit/ghlEvidence.ts';
 import { readStripeEvidence } from './readStripeEvidence.ts';
 import { kitStorage } from './storage.ts';
 import { hairSystemStripeKey } from '../_shared/hairSystemFulfillment.ts';
@@ -29,8 +30,9 @@ const IndividualBody = z.object({ action: z.enum(['individual_preview', 'individ
   repeat_of_order_id: z.string().uuid().nullable(), repeat_confirmed: z.boolean(),
   preview_token: z.string().regex(/^[a-f0-9]{64}$/).optional(), preview_expires: z.number().int().optional(),
 }).strict();
-const Body = z.object({ action: z.enum(['diagnostics','dry_run']), order_id: z.string().regex(/^[A-Za-z0-9_-]{1,128}$/).optional() }).strict();
-const WebhookBody = z.object({ order_id: z.string().regex(/^[a-f0-9]{24}$/i), phone: z.string().max(40).optional() }).passthrough();
+const Body = z.object({ action: z.enum(['diagnostics','dry_run','ghl_recovery_preview','ghl_recovery_confirm']),
+  order_id: z.string().regex(/^[A-Za-z0-9_-]{1,128}$/).optional(), confirm: z.string().max(80).optional() }).strict();
+const WebhookBody = z.object({ order_id: z.string().regex(/^[a-f0-9]{24}$/i) }).passthrough();
 async function validWebhookToken(value: string | null, secret: string): Promise<boolean> {
   if (!value || !secret || value.length !== secret.length) return false;
   const expected = new TextEncoder().encode(secret);
@@ -43,6 +45,19 @@ async function validWebhookToken(value: string | null, secret: string): Promise<
   let difference = 0;
   for (let i = 0; i < mac.length; i++) difference |= mac[i] ^ self[i];
   return difference === 0;
+}
+async function processGhlOrder(db: any, orderId: string, gate: { enabled: boolean; cutoff: string }) {
+  const storage = kitStorage(db);
+  return processKit(orderId, gate, {
+    readFresh: id => readGhlEvidence(id), readFailureReason: 'fresh_ghl_reads_unavailable',
+    ensureRow: storage.ensureRow, confirmVisible: storage.confirmVisible,
+    reserve: storage.reserve, releaseBeforeSend: storage.releaseBeforeSend,
+    send: async mail => {
+      const response = await relayCall('send_email', { role: mail.role, to: mail.to, name: 'New Times Hair', subject: mail.subject, html: mail.html });
+      return response.ok ? { ok: true, messageId: response.messageId } : { ok: false, safeRetry: relayDefinitelyDidNotSend(response.reason) };
+    },
+    finish: storage.finish,
+  });
 }
 Deno.serve(async req => {
   const reply = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
@@ -60,27 +75,12 @@ Deno.serve(async req => {
     const { data: gate, error } = await db.from('hair_system_kit_activation').select('enabled,activation_cutoff').eq('singleton', true).maybeSingle();
     if (error || !gate) return reply({ error: 'activation_state_unavailable' }, 503);
     if (gate.enabled !== true) return reply({ status: 'inactive' });
-    // The welcome workflow merges multiple products. The shared action is safe
-    // only because the receiver re-reads the unique live Stripe payment and
-    // checks its exact enrollment description, full price, and shipping.
-    const stripeKey = hairSystemStripeKey();
-    if (!stripeKey) return reply({ status: 'blocked', reason: 'stripe_key_unavailable' }, 503);
-    const storage = kitStorage(db);
-    const result = await processKit(body.data.order_id, { enabled: gate.enabled, cutoff: gate.activation_cutoff }, {
-      readFresh: id => readStripeEvidence(id, body.data.phone ?? '', stripeKey),
-      ensureRow: storage.ensureRow,
-      confirmVisible: storage.confirmVisible,
-      reserve: storage.reserve,
-      releaseBeforeSend: storage.releaseBeforeSend,
-      send: async mail => {
-        const response = await relayCall('send_email', { role: mail.role, to: mail.to, name: 'New Times Hair', subject: mail.subject, html: mail.html });
-        return response.ok ? { ok: true, messageId: response.messageId } : { ok: false, safeRetry: relayDefinitelyDidNotSend(response.reason) };
-      },
-      finish: storage.finish,
-    }).catch(() => ({ status: 'error' }));
-    // A blocked payment or missing shipping address must never become a supplier order.
+    // A workflow trigger is only a hint. Fresh GHL order + transaction evidence
+    // is the sole payment and purchase-address proof; Stripe is never consulted.
+    const result = await processGhlOrder(db, body.data.order_id, { enabled: gate.enabled, cutoff: gate.activation_cutoff })
+      .catch(() => ({ status: 'error' }));
     const temporaryFailure = result.status === 'error' ||
-      (result.status === 'blocked' && 'reason' in result && ['fresh_stripe_reads_unavailable', 'supplier_page_visibility_unverified', 'supplier_delivery_not_attempted'].includes(result.reason ?? ''));
+      (result.status === 'blocked' && 'reason' in result && ['fresh_ghl_reads_unavailable', 'supplier_page_visibility_unverified', 'supplier_delivery_not_attempted'].includes(result.reason ?? ''));
     return reply(result, temporaryFailure ? 503 : 200);
   }
   const userClient = createClient(url, anon);
@@ -118,6 +118,41 @@ Deno.serve(async req => {
   if (!parsed.success || (parsed.data.action === 'dry_run' && !parsed.data.order_id)) return reply({ error: 'invalid_request' }, 400);
   const { data: gate, error } = await db.from('hair_system_kit_activation').select('enabled,activation_cutoff').eq('singleton', true).maybeSingle();
   if (error) return reply({ active: false, reason: 'activation_state_unavailable' }, 503);
+  if (parsed.data.action === 'ghl_recovery_preview' || parsed.data.action === 'ghl_recovery_confirm') {
+    const orderId = parsed.data.order_id ?? '';
+    if (!ghlRecoveryAllowed(orderId)) return reply({ error: 'order_not_authorized_for_ghl_recovery', authorized_order_ids: GHL_RECOVERY_ORDER_IDS }, 409);
+    if (!gate) return reply({ error: 'activation_state_unavailable' }, 503);
+    if (parsed.data.action === 'ghl_recovery_confirm' && parsed.data.confirm !== 'RECOVER_GHL_KIT') {
+      return reply({ error: 'exact_confirmation_required', writes: 0, outbound_messages: 0 }, 400);
+    }
+    let evidence;
+    try { evidence = await readGhlEvidence(orderId); }
+    catch { return reply({ status: 'blocked', reason: 'fresh_ghl_reads_unavailable', writes: 0, outbound_messages: 0 }, 503); }
+    const reason = qualifyGhlKit(evidence, orderId, gate.activation_cutoff);
+    const [{ data: delivery, error: deliveryError }, { data: existingOrder, error: orderError }] = await Promise.all([
+      db.from('hair_system_kit_deliveries').select('status').eq('location_id', evidence.order.locationId).eq('ghl_order_id', orderId).maybeSingle(),
+      db.from('orders').select('id,status').eq('external_order_id', orderId).maybeSingle(),
+    ]);
+    if (deliveryError || orderError) return reply({ error: 'recovery_state_unavailable', writes: 0, outbound_messages: 0 }, 503);
+    const summary = { order_id: orderId, payment_provider: 'ghl_payment_link', qualified: !reason, reason,
+      payment_link_id: evidence.ghl.sourceId, product_id: evidence.ghl.productId,
+      amount_minor: evidence.payment.receivedMinor, currency: evidence.payment.currency,
+      shipping_address_source: 'GHL order contactSnapshot captured at purchase',
+      shipping_complete: Boolean(evidence.shipping.name && evidence.shipping.address1 && evidence.shipping.city && evidence.shipping.state && evidence.shipping.postal_code && evidence.shipping.country),
+      contact_complete: Boolean(evidence.contact.email && evidence.contact.phone),
+      existing_order: Boolean(existingOrder), delivery_status: delivery?.status ?? null };
+    if (parsed.data.action === 'ghl_recovery_preview') {
+      return reply({ status: reason ? 'blocked' : delivery ? 'reserved_no_retry' : gate.enabled ? 'ready' : 'inactive', ...summary, writes: 0, outbound_messages: 0 }, reason ? 409 : 200);
+    }
+    if (reason) return reply({ status: 'blocked', ...summary, writes: 0, outbound_messages: 0 }, 409);
+    try {
+      const result = await processGhlOrder(db, orderId, { enabled: gate.enabled, cutoff: gate.activation_cutoff });
+      const temporaryFailure = result.status === 'blocked' && 'reason' in result && ['fresh_ghl_reads_unavailable', 'supplier_page_visibility_unverified', 'supplier_delivery_not_attempted'].includes(result.reason ?? '');
+      return reply({ ...result, ...summary, reason: 'reason' in result ? result.reason : reason }, temporaryFailure ? 503 : 200);
+    } catch {
+      return reply({ status: 'error', reason: 'ghl_recovery_reconciliation_required' }, 503);
+    }
+  }
   const relay = await relayProbe();
   if (parsed.data.action === 'dry_run' && parsed.data.order_id) {
     const key = hairSystemStripeKey();
@@ -137,6 +172,7 @@ Deno.serve(async req => {
   }
   return reply({ active: false, configured_enabled: gate?.enabled === true,
     activation_cutoff: gate?.activation_cutoff ?? null,
-    relay, fresh_payment_reads: 'stripe_order_id_search_not_yet_verified_on_server', reason: 'workflow_order_id_and_phone_mapping_not_verified',
+    relay, fresh_payment_reads: 'ghl_read_kit_order_bound', receiver: '/hair-system-kit/webhook',
+    ghl_recovery_order_ids: GHL_RECOVERY_ORDER_IDS,
     writes: 0, outbound_messages: 0, order_id: parsed.data.order_id ?? null });
 });

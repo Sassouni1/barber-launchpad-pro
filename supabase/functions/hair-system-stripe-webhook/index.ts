@@ -1,10 +1,8 @@
-// Dedicated signed Stripe webhook for hair system order checkouts.
+// Dedicated signed Stripe webhook for non-GHL hair system order checkouts.
 //
-// Stripe is the sole source of truth. This is the ONLY trigger for the
-// supplier production email, branded buyer receipt, and buyer confirmation SMS.
-// GoHighLevel is the delivery transport only; it
-// never contributes message content (no workflows, merge fields or custom
-// fields).
+// Stripe is the sole source of truth for those checkouts. GHL payment-link
+// PaymentIntents are acknowledged here but fulfilled only by hair-system-kit's
+// fresh GHL order + transaction receiver, so Stripe retries cannot duplicate them.
 //
 // Required secrets:
 //   HAIR_SYSTEM_STRIPE_WEBHOOK_SECRET  signing secret of this Stripe endpoint
@@ -17,13 +15,7 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { fulfillPaidSession, hairSystemStripeKey, loadExpandedSession, loadFulfillmentCutover } from "../_shared/hairSystemFulfillment.ts";
 import { automaticFulfillmentAllowed } from "../_shared/hairSystemFulfillmentLogic.ts";
-import { ghlOrderContact, relayCall, relayDefinitelyDidNotSend } from "../_shared/barberLaunchGhlRelay.ts";
-import { processKit } from "../_shared/hairSystemKit/logic.ts";
-import { readStripeEvidenceByPaymentIntent } from "../_shared/hairSystemKit/readStripeEvidence.ts";
 import { kitPaymentEvent } from "../_shared/hairSystemKit/stripeEvent.ts";
-import { kitStorage } from "../_shared/hairSystemKit/storage.ts";
-import { recordProgramEnrollment } from "../_shared/programEnrollment/server.ts";
-import { runAfterResponseOrAwait } from "../_shared/programEnrollment/logic.ts";
 
 const encoder = new TextEncoder();
 
@@ -148,56 +140,13 @@ Deno.serve(async (req) => {
     return json({ error: "Test-mode events are not accepted here." }, 400);
   }
 
-  // GHL Link to Pay enrollments create PaymentIntents directly, not Checkout
-  // Sessions. This event is signed by the existing Stripe endpoint secret.
+  // GHL payment-link orders are proved and fulfilled only by hair-system-kit.
+  // Acknowledge Stripe retries without reads, writes, enrollment claims or sends.
   if (event.type === "payment_intent.succeeded") {
     const match = kitPaymentEvent(event);
     if (!match) { await record("ignored_non_kit_payment"); return json({ received: true, ignored: "non_kit_payment" }); }
-    // Program enrollment evidence for the Vlix trial bridge. Runs beside the
-    // kit path and never changes its response, retries, sends or storage.
-    // Idempotent per GHL order / PaymentIntent; writes only enrollment evidence.
-    const enrollment = recordProgramEnrollment(db, match, String(event.id), stripeSecret)
-      .then((r) => record(`enrollment_${r.status}`), () => record("enrollment_error"));
-    // Background when the runtime keeps tasks alive; otherwise awaited here.
-    // The task never rejects, so the kit branch below runs exactly as before.
-    await runAfterResponseOrAwait(enrollment);
-    const { data: gate, error: gateError } = await db.from("hair_system_kit_activation")
-      .select("enabled,activation_cutoff").eq("singleton", true).maybeSingle();
-    if (gateError) { await record("kit_gate_unavailable"); return json({ received: false, retry: true }, 503); }
-    if (gate?.enabled !== true) {
-      // Prove the server can resolve both linked records on a historical event
-      // without creating an order or contacting the supplier.
-      try {
-        const contact = await ghlOrderContact(match.contactId);
-        await readStripeEvidenceByPaymentIntent(match.paymentId, match.orderId, contact.phone, stripeSecret);
-        await record("kit_inactive_inputs_verified");
-        return json({ received: true, kit: "inactive", inputs_verified: true });
-      } catch {
-        await record("kit_inactive_inputs_unavailable");
-        return json({ received: true, kit: "inactive", inputs_verified: false });
-      }
-    }
-    let phone: string;
-    try { phone = (await ghlOrderContact(match.contactId)).phone; }
-    catch { await record("kit_contact_read_failed"); return json({ received: false, retry: true }, 503); }
-    const storage = kitStorage(db);
-    const result = await processKit(match.orderId, { enabled: true, cutoff: gate.activation_cutoff }, {
-      readFresh: id => readStripeEvidenceByPaymentIntent(match.paymentId, id, phone, stripeSecret),
-      ensureRow: storage.ensureRow,
-      confirmVisible: storage.confirmVisible,
-      reserve: storage.reserve,
-      releaseBeforeSend: storage.releaseBeforeSend,
-      send: async mail => {
-        const response = await relayCall("send_email", { role: mail.role, to: mail.to,
-          name: "New Times Hair", subject: mail.subject, html: mail.html });
-        return response.ok ? { ok: true, messageId: response.messageId } : { ok: false, safeRetry: relayDefinitelyDidNotSend(response.reason) };
-      },
-      finish: storage.finish,
-    }).catch(() => ({ status: "error" }));
-    await record(`kit_${result.status}`);
-    const retry = result.status === "error" || (result.status === "blocked" && "reason" in result &&
-      ["fresh_stripe_reads_unavailable", "supplier_page_visibility_unverified", "shipping_missing", "contact_missing", "supplier_delivery_not_attempted"].includes(String(result.reason)));
-    return json({ received: !retry, kit: result.status }, retry ? 503 : 200);
+    await record("ignored_ghl_payment_link");
+    return json({ received: true, ignored: "ghl_payment_link", fulfillment: "hair-system-kit" });
   }
 
   const handled = ["checkout.session.completed", "checkout.session.async_payment_succeeded"];
