@@ -1,6 +1,7 @@
 import { assertEquals } from 'https://deno.land/std@0.224.0/assert/mod.ts';
-import { KIT_1997_PRODUCT, KIT_2997_PRODUCT, KIT_LOCATION, KIT_PAYMENT_LINK, kitOrderRow, processKit, qualifyGhlKit } from './logic.ts';
+import { KIT_1997_PRODUCT, KIT_2997_PRODUCT, KIT_LOCATION, KIT_PAYMENT_LINK, kitOrderRow, processKit, qualifyGhlKit, qualifyGhlWebhookKit } from './logic.ts';
 import { evidenceFromGhl, GHL_RECOVERY_ORDER_IDS, ghlRecoveryAllowed, readGhlEvidence } from '../_shared/hairSystemKit/ghlEvidence.ts';
+import { handleGhlWebhook } from './ghlWebhook.ts';
 
 const ORDER = '6b121c05a4746f35762e95c3';
 const TRANSACTION = '6b121c063198533c67a5a526';
@@ -36,6 +37,30 @@ Deno.test('fresh paid GHL order and transaction qualify without Stripe shipping 
   assertEquals(details.ghl_payment_link_id, KIT_PAYMENT_LINK);
   assertEquals(details.ghl_product_id, KIT_2997_PRODUCT);
   assertEquals('stripe_charge_id' in row.order_details, false);
+});
+
+Deno.test('tokenless webhook processes fresh paid evidence once before exposing success', async () => {
+  let reads = 0, rows = 0, reservations = 0, sends = 0;
+  const response = await handleGhlWebhook({ order_id: ORDER, amount: 1, paymentStatus: 'pending' }, {
+    activation: async () => ({ enabled: true, cutoff: cutoff() }),
+    reserved: async () => false,
+    process: async (orderId, gate) => {
+      let fresh: ReturnType<typeof evidence> | undefined;
+      try {
+        fresh = await readGhlEvidence(orderId, async () => { reads++; return { ok: true as const, data: fixture() }; });
+      } catch { return { status: 'blocked', reason: 'fresh_ghl_reads_unavailable' }; }
+      const reason = qualifyGhlWebhookKit(fresh, orderId, gate.cutoff);
+      if (reason) return { status: 'blocked', reason };
+      return processKit(orderId, gate, {
+        readFresh: async () => fresh!,
+        ensureRow: async () => { rows++; return 'row'; }, confirmVisible: async () => true,
+        reserve: async () => { reservations++; return true; }, releaseBeforeSend: async () => {},
+        send: async () => { sends++; return { ok: true, messageId: 'fixture-message' }; }, finish: async () => {},
+      });
+    },
+  });
+  assertEquals(response, { httpStatus: 200, body: { status: 'sent' } });
+  assertEquals({ reads, rows, reservations, sends }, { reads: 1, rows: 1, reservations: 1, sends: 1 });
 });
 
 Deno.test('pending, incomplete, non-live and ambiguous transactions fail closed', () => {
@@ -93,6 +118,16 @@ Deno.test('the $1997 product requires its own exact full amount', () => {
   assertEquals(qualifyGhlKit(evidenceFromGhl(raw, ORDER), ORDER, cutoff()), null);
   raw.transactions.data[0].amount = 500;
   assertEquals(qualifyGhlKit(evidenceFromGhl(raw, ORDER), ORDER, cutoff()), 'received_amount_not_verified');
+});
+
+Deno.test('automatic webhook accepts only the exact $2997 kit while admin qualification stays unchanged', () => {
+  const raw: any = fixture();
+  raw.order.amount = 1997; raw.order.items[0].product._id = KIT_1997_PRODUCT;
+  raw.order.items[0].price.amount = 1997; raw.transactions.data[0].amount = 1997;
+  const e = evidenceFromGhl(raw, ORDER);
+  assertEquals(qualifyGhlKit(e, ORDER, cutoff()), null);
+  assertEquals(qualifyGhlWebhookKit(e, ORDER, cutoff()), 'wrong_order_or_offer');
+  assertEquals(qualifyGhlWebhookKit(evidence(), ORDER, cutoff()), null);
 });
 
 Deno.test('rejected GHL payment evidence causes no row, reservation or supplier send', async () => {

@@ -2,8 +2,9 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { corsHeaders } from "../_shared/cors.ts";
 import { z } from 'npm:zod@3';
 import { relayCall, relayProbe, relayDefinitelyDidNotSend } from '../_shared/barberLaunchGhlRelay.ts';
-import { KIT_ENROLLMENT_OFFERS, processKit, qualifyGhlKit } from './logic.ts';
+import { KIT_ENROLLMENT_OFFERS, KIT_LOCATION, processKit, qualifyGhlKit, qualifyGhlWebhookKit } from './logic.ts';
 import { GHL_RECOVERY_ORDER_IDS, ghlRecoveryAllowed, readGhlEvidence } from '../_shared/hairSystemKit/ghlEvidence.ts';
+import { handleGhlWebhook } from './ghlWebhook.ts';
 import { readStripeEvidence } from './readStripeEvidence.ts';
 import { kitStorage } from './storage.ts';
 import { hairSystemStripeKey } from '../_shared/hairSystemFulfillment.ts';
@@ -32,24 +33,17 @@ const IndividualBody = z.object({ action: z.enum(['individual_preview', 'individ
 }).strict();
 const Body = z.object({ action: z.enum(['diagnostics','dry_run','ghl_recovery_preview','ghl_recovery_confirm']),
   order_id: z.string().regex(/^[A-Za-z0-9_-]{1,128}$/).optional(), confirm: z.string().max(80).optional() }).strict();
-const WebhookBody = z.object({ order_id: z.string().regex(/^[a-f0-9]{24}$/i) }).passthrough();
-async function validWebhookToken(value: string | null, secret: string): Promise<boolean> {
-  if (!value || !secret || value.length !== secret.length) return false;
-  const expected = new TextEncoder().encode(secret);
-  const actual = new TextEncoder().encode(value);
-  if (actual.length !== expected.length) return false;
-  // Avoid a content-dependent comparison for the shared webhook secret.
-  const key = await crypto.subtle.importKey('raw', expected, { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
-  const mac = new Uint8Array(await crypto.subtle.sign('HMAC', key, actual));
-  const self = new Uint8Array(await crypto.subtle.sign('HMAC', key, expected));
-  let difference = 0;
-  for (let i = 0; i < mac.length; i++) difference |= mac[i] ^ self[i];
-  return difference === 0;
-}
-async function processGhlOrder(db: any, orderId: string, gate: { enabled: boolean; cutoff: string }) {
+async function processGhlOrder(db: any, orderId: string, gate: { enabled: boolean; cutoff: string }, webhookOnly = false) {
   const storage = kitStorage(db);
+  let webhookEvidence: Awaited<ReturnType<typeof readGhlEvidence>> | undefined;
+  if (webhookOnly && gate.enabled === true) {
+    try { webhookEvidence = await readGhlEvidence(orderId); }
+    catch { return { status: 'blocked', reason: 'fresh_ghl_reads_unavailable' }; }
+    const reason = qualifyGhlWebhookKit(webhookEvidence, orderId, gate.cutoff);
+    if (reason) return { status: 'blocked', reason };
+  }
   return processKit(orderId, gate, {
-    readFresh: id => readGhlEvidence(id), readFailureReason: 'fresh_ghl_reads_unavailable',
+    readFresh: id => webhookEvidence ? Promise.resolve(webhookEvidence) : readGhlEvidence(id), readFailureReason: 'fresh_ghl_reads_unavailable',
     ensureRow: storage.ensureRow, confirmVisible: storage.confirmVisible,
     reserve: storage.reserve, releaseBeforeSend: storage.releaseBeforeSend,
     send: async mail => {
@@ -67,21 +61,22 @@ Deno.serve(async req => {
   if (!url || !anon || !service) return reply({ error: 'backend_unavailable' }, 503);
   const db = createClient(url, service);
   if (new URL(req.url).pathname.endsWith('/hair-system-kit/webhook')) {
-    const secret = Deno.env.get('KIT_WEBHOOK_SECRET') ?? '';
-    if (secret.length < 32) return reply({ error: 'webhook_not_configured' }, 503);
-    if (!await validWebhookToken(req.headers.get('x-kit-webhook-token'), secret)) return reply({ error: 'unauthorized' }, 401);
-    const body = WebhookBody.safeParse(await req.json().catch(() => null));
-    if (!body.success) return reply({ error: 'invalid_request' }, 400);
-    const { data: gate, error } = await db.from('hair_system_kit_activation').select('enabled,activation_cutoff').eq('singleton', true).maybeSingle();
-    if (error || !gate) return reply({ error: 'activation_state_unavailable' }, 503);
-    if (gate.enabled !== true) return reply({ status: 'inactive' });
-    // A workflow trigger is only a hint. Fresh GHL order + transaction evidence
-    // is the sole payment and purchase-address proof; Stripe is never consulted.
-    const result = await processGhlOrder(db, body.data.order_id, { enabled: gate.enabled, cutoff: gate.activation_cutoff })
-      .catch(() => ({ status: 'error' }));
-    const temporaryFailure = result.status === 'error' ||
-      (result.status === 'blocked' && 'reason' in result && ['fresh_ghl_reads_unavailable', 'supplier_page_visibility_unverified', 'supplier_delivery_not_attempted'].includes(result.reason ?? ''));
-    return reply(result, temporaryFailure ? 503 : 200);
+    const rawBody = await req.json().catch(() => null);
+    const result = await handleGhlWebhook(rawBody, {
+      activation: async () => {
+        const { data: gate, error } = await db.from('hair_system_kit_activation').select('enabled,activation_cutoff').eq('singleton', true).maybeSingle();
+        if (error || !gate) throw new Error('activation_state_unavailable');
+        return { enabled: gate.enabled, cutoff: gate.activation_cutoff };
+      },
+      reserved: async orderId => {
+        const { data, error } = await db.from('hair_system_kit_deliveries').select('id')
+          .eq('location_id', KIT_LOCATION).eq('ghl_order_id', orderId).maybeSingle();
+        if (error) throw new Error('reservation_state_unavailable');
+        return Boolean(data);
+      },
+      process: (orderId, gate) => processGhlOrder(db, orderId, gate, true),
+    });
+    return reply(result.body, result.httpStatus);
   }
   const userClient = createClient(url, anon);
   const authorization = await authorizeKitAdmin(req.headers.get('Authorization'),

@@ -107,6 +107,13 @@ export function qualifyGhlKit(e: GhlKitEvidence, orderId: string, cutoff: string
   return null;
 }
 
+/** The automatic payment-link webhook is restricted to the $2,997 kit.
+ * Admin recovery retains its separately authorized product handling. */
+export function qualifyGhlWebhookKit(e: GhlKitEvidence, orderId: string, cutoff: string, now = Date.now()): string | null {
+  if (e.ghl.productId !== KIT_2997_PRODUCT) return 'wrong_order_or_offer';
+  return qualifyGhlKit(e, orderId, cutoff, now);
+}
+
 export function kitPaymentReference(e: AnyKitEvidence): string {
   return `${isGhlKitEvidence(e) ? 'ghl' : 'stripe'}:${e.payment.id}`;
 }

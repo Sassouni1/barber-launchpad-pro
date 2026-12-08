@@ -24,7 +24,8 @@
 - [x] Pass 14 network-disabled kit tests and 13 frontend/receipt regressions; verify real selected order plus desktop/mobile kit response fixture; deployed Chris admin diagnostics HTTP 200 inactive, manufacturer 403 and anonymous 401.
 - [x] Bind the verified read_kit_order relay response as sole GHL payment-link evidence; validate location/source/product/full amount/live paid transaction/refunds/contactSnapshot address/cutoff without Stripe, and route Stripe GHL retries away from fulfillment.
 - [x] Add read-only admin previews and explicitly confirmed recovery limited to Lucia/Paula/Angela's three approved order IDs; reuse existing order visibility and permanent supplier reservation. Backend implementation and tests only in this turn: no recovery execution, records, supplier/customer messages, frontend publication or live backfill.
-- [ ] Chris reviews and initiates one verified confirmed recovery run; future automatic GHL events require KIT_WEBHOOK_SECRET plus the HighLevel workflow webhook to /hair-system-kit/webhook (workflow not changed here).
+- [x] Chris reviewed and initiated all three confirmed recoveries; each supplier send completed once with permanent delivery reservations and public manifest verification.
+- [x] Deploy and verify the tokenless GHL webhook: order_id is only a lookup hint, fresh server evidence and the exact $2,997 kit are required, known reservations return reserved_no_retry, and public responses contain no customer/payment details. 32 tests passed; three live no-token replays returned reserved_no_retry without changing message IDs/timestamps, and an invalid ID created no order/reservation.
 
 ## Chris-only live $1 verification
 - [x] Add one-time server-authorized live checkout and conditional test-only supplier/receipt/SMS notices; normal checkout unchanged.
