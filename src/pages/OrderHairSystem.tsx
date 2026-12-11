@@ -646,12 +646,22 @@ export default function OrderHairSystem() {
                 queue. We review each order before it moves into production.
               </p>
             </div>
-            <Link
-              to="/courses/hair-system/lesson/60c268c9-5df7-4161-8d91-2c185fc791d0"
-              className="inline-flex h-fit items-center gap-2 rounded-lg border border-primary/40 bg-background/60 px-4 py-2.5 text-sm font-semibold text-primary hover:bg-primary/10"
-            >
-              <Play className="h-4 w-4 fill-primary" /> Watch ordering lesson
-            </Link>
+            <div className="flex flex-col gap-3 sm:items-start">
+              <Link
+                to="/courses/hair-system/lesson/60c268c9-5df7-4161-8d91-2c185fc791d0"
+                className="inline-flex h-fit items-center gap-2 rounded-lg border border-primary/40 bg-background/60 px-4 py-2.5 text-sm font-semibold text-primary hover:bg-primary/10"
+              >
+                <Play className="h-4 w-4 fill-primary" /> Watch ordering lesson
+              </Link>
+              <a
+                href="https://thebarberlaunch.com/womens-hair"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex h-fit items-center gap-2 rounded-lg border border-primary/40 bg-background/60 px-4 py-2.5 text-sm font-semibold text-primary hover:bg-primary/10"
+              >
+                View women's hair catalogue <ArrowRight className="h-4 w-4" aria-hidden="true" />
+              </a>
+            </div>
           </div>
         </section>
 
