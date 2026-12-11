@@ -32,6 +32,7 @@ import {
   MapPin,
   Shield,
   Globe,
+  ExternalLink,
   User,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
@@ -425,6 +426,16 @@ export function Sidebar({ isAdminView = false }: SidebarProps) {
 
             <ExpandableNavItem icon={Package} label="Order Hair & Products" collapsed={collapsed}>
               <SubNavItem to="/order-hair-system" icon={Scissors} label="Order Hair System" />
+              <SubNavItem to="/request-custom-order" icon={FileEdit} label="Request Custom Order" />
+              <a
+                href="https://thebarberlaunch.com/womens-hair"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex items-center gap-3 rounded-lg border border-transparent px-4 py-2.5 text-muted-foreground transition-all duration-300 hover:bg-secondary/50 hover:text-foreground"
+              >
+                <ExternalLink className="h-4 w-4 flex-shrink-0" />
+                <span className="text-sm font-medium">Women's Hair Catalogue</span>
+              </a>
               <SubNavItem to="/products" icon={Package} label="Browse Products" />
               <SubNavItem to="/orders" icon={Package} label="Order Receipts" />
               <SubNavItem to="/billing" icon={CreditCard} label="Billing" />

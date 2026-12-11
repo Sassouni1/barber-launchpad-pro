@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -127,12 +128,20 @@ export default function CustomHairSystemRequest() {
         <div>
           <h1 className="text-2xl font-display font-bold flex items-center gap-2">
             <Sparkles className="w-6 h-6 text-primary" />
-            Custom Hair Systems
+            Request a Custom Order
           </h1>
           <p className="text-muted-foreground mt-1 text-sm">
-            For the unusual requests — clips added, extra length, women's hair, partials, or a piece built
-            completely from scratch. Tell us what you need and we'll price it for you.
+            For pieces outside the standard hair-system order form, including women's hair, clips, partials,
+            and special lengths or bases. Tell us what you need and we'll send you a quote before anything is ordered.
           </p>
+          <div className="mt-3 flex flex-wrap gap-x-5 gap-y-2 text-sm">
+            <Link to="/order-hair-system" className="font-medium text-primary underline underline-offset-4 hover:text-primary/80">
+              Placing a standard order? Use Order Hair System
+            </Link>
+            <a href="https://thebarberlaunch.com/womens-hair" target="_blank" rel="noopener noreferrer" className="font-medium text-primary underline underline-offset-4 hover:text-primary/80">
+              View women's hair catalogue
+            </a>
+          </div>
         </div>
 
         <Card>

@@ -43,7 +43,7 @@ import Agreement from "./pages/Agreement";
 import ScheduleCall from "./pages/ScheduleCall";
 import Orders from "./pages/Orders";
 import Billing from "./pages/Billing";
-// CustomHairSystemRequest kept for a later release — route hidden for now
+import CustomHairSystemRequest from "./pages/CustomHairSystemRequest";
 import ManufacturerOrders from "./pages/ManufacturerOrders";
 import Marketing from "./pages/Marketing";
 import SocialMediaPost from "./pages/SocialMediaPost";
@@ -132,13 +132,13 @@ const MemberApp = () => (
         <Route path="/lesson/:lessonId" element={<ProtectedRoute><LessonLegacyRedirect /></ProtectedRoute>} />
         <Route path="/todos" element={<ProtectedRoute><Todos /></ProtectedRoute>} />
         <Route path="/order-hair-system" element={<ProtectedRoute><OrderHairSystem /></ProtectedRoute>} />
+        <Route path="/request-custom-order" element={<ProtectedRoute><CustomHairSystemRequest /></ProtectedRoute>} />
         <Route path="/products" element={<ProtectedRoute><Products /></ProtectedRoute>} />
         <Route path="/training" element={<ProtectedRoute><Training /></ProtectedRoute>} />
         
         <Route path="/schedule-call" element={<ProtectedRoute><ScheduleCall /></ProtectedRoute>} />
         <Route path="/orders" element={<ProtectedRoute><Orders /></ProtectedRoute>} />
         <Route path="/billing" element={<ProtectedRoute><Billing /></ProtectedRoute>} />
-        {/* Custom Hair Systems hidden for now — feature preserved for a later release */}
         <Route path="/marketing" element={<ProtectedRoute><Marketing /></ProtectedRoute>} />
         <Route path="/social-media-post" element={<ProtectedRoute><SocialMediaPost /></ProtectedRoute>} />
         <Route path="/aion" element={<ProtectedRoute><AionPage /></ProtectedRoute>} />

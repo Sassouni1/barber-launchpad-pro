@@ -467,7 +467,7 @@ export function MobileNav({ isAdminView = false }: MobileNavProps) {
                         <button
                           className={cn(
                             'flex items-center justify-between w-full px-3 py-3 rounded-xl transition-all text-sm font-medium',
-                            ['/products', '/order-hair-system', '/orders', '/billing'].includes(location.pathname)
+                            ['/products', '/order-hair-system', '/request-custom-order', '/orders', '/billing'].includes(location.pathname)
                               ? 'bg-primary/10 text-primary'
                               : 'text-muted-foreground hover:text-foreground hover:bg-secondary/50'
                           )}
@@ -484,6 +484,14 @@ export function MobileNav({ isAdminView = false }: MobileNavProps) {
                           <Scissors className="w-4 h-4" />
                           <span className="font-medium">Order Hair System</span>
                         </NavLink>
+                        <NavLink to="/request-custom-order" onClick={closeMenu} className={({ isActive }) => cn('flex items-center gap-3 w-full px-3 py-2.5 rounded-lg text-sm transition-all', isActive ? 'bg-primary/10 text-primary' : 'text-muted-foreground hover:text-foreground hover:bg-secondary/50')}>
+                          <FileEdit className="w-4 h-4" />
+                          <span className="font-medium">Request Custom Order</span>
+                        </NavLink>
+                        <a href="https://thebarberlaunch.com/womens-hair" target="_blank" rel="noopener noreferrer" onClick={closeMenu} className="flex items-center gap-3 w-full rounded-lg px-3 py-2.5 text-sm text-muted-foreground transition-all hover:bg-secondary/50 hover:text-foreground">
+                          <ExternalLink className="w-4 h-4" />
+                          <span className="font-medium">Women's Hair Catalogue</span>
+                        </a>
                         <NavLink to="/products" onClick={closeMenu} className={({ isActive }) => cn('flex items-center gap-3 w-full px-3 py-2.5 rounded-lg text-sm transition-all', isActive ? 'bg-primary/10 text-primary' : 'text-muted-foreground hover:text-foreground hover:bg-secondary/50')}>
                           <Package className="w-4 h-4" />
                           <span className="font-medium">Browse Products</span>
