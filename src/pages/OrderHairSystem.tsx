@@ -653,6 +653,12 @@ export default function OrderHairSystem() {
               >
                 <Play className="h-4 w-4 fill-primary" /> Watch ordering lesson
               </Link>
+              <Link
+                to="/request-custom-order"
+                className="inline-flex h-fit items-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground hover:bg-primary/90"
+              >
+                Request Custom Order <ArrowRight className="h-4 w-4" aria-hidden="true" />
+              </Link>
               <a
                 href="https://thebarberlaunch.com/womens-hair"
                 target="_blank"
