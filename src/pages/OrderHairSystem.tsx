@@ -653,20 +653,6 @@ export default function OrderHairSystem() {
               >
                 <Play className="h-4 w-4 fill-primary" /> Watch ordering lesson
               </Link>
-              <Link
-                to="/request-custom-order"
-                className="inline-flex h-fit items-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground hover:bg-primary/90"
-              >
-                Request Custom Order <ArrowRight className="h-4 w-4" aria-hidden="true" />
-              </Link>
-              <a
-                href="https://thebarberlaunch.com/womens-hair"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex h-fit items-center gap-2 rounded-lg border border-primary/40 bg-background/60 px-4 py-2.5 text-sm font-semibold text-primary hover:bg-primary/10"
-              >
-                View women's hair catalogue <ArrowRight className="h-4 w-4" aria-hidden="true" />
-              </a>
             </div>
           </div>
         </section>
@@ -883,6 +869,16 @@ export default function OrderHairSystem() {
                   Continue to delivery <ArrowRight className="ml-2 h-5 w-5" />
                 </Button>
               </div>
+              <p className="mt-5 text-xs leading-relaxed text-muted-foreground">
+                Need something outside the standard options?{' '}
+                <Link to="/request-custom-order" className="underline underline-offset-2 hover:text-foreground">
+                  Request a custom order
+                </Link>
+                {' · '}
+                <a href="https://thebarberlaunch.com/womens-hair" target="_blank" rel="noopener noreferrer" className="underline underline-offset-2 hover:text-foreground">
+                  View women's hair catalogue
+                </a>
+              </p>
             </div>
             <aside className="space-y-4">
               <div className="glass-card rounded-xl p-4">
