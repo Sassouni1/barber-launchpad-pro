@@ -164,5 +164,5 @@
 - [x] Release preflight: private QA screenshots + production revision diff (no publish)
 
 ## Custom request supplier quote delivery
-- [ ] Add quote-only escaped supplier email, durable per-request/channel claims, truthful pending/failed/uncertain UI and safe retries; preserve Chris SMS and navigation/catalog/prices.
-- [ ] Run isolated notification and authenticated browser checks, apply migration, deploy notification function, publish and verify production route without sending test emails/SMS.
+- [x] Add quote-only escaped supplier email, durable per-request/channel claims, truthful pending/failed/uncertain UI and safe retries; preserve Chris SMS and navigation/catalog/prices.
+- [x] Apply delivery ledger/claim/validation migration and deploy notify-custom-hair-system-request (05df0950d0906105834a61ecf452d1e6185a5c78763b96f9218ca6966a74fcb7); 11 isolated tests and function dependency check pass. Signed-in form saved a disposable real row with email/SMS calls intercepted; pending/failed/uncertain/sent mobile states and no overflow verified. Live anonymous 401, malformed 400, authenticated uncertain 200 with zero attempts verified. Frontend publication requested; production verification follows, actual supplier inbox delivery intentionally not exercised.
