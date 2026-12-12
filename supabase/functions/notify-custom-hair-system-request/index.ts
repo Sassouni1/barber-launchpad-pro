@@ -1,9 +1,9 @@
 import { createClient, type SupabaseClient as BaseSupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
 
-const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
-};
+import { corsHeaders } from 'npm:@supabase/supabase-js@2.120.0/cors';
+import { z } from 'npm:zod@3.25.76';
+import { sendSupplierEmail, DEFAULT_SUPPLIER_EMAIL } from '../_shared/hairSystemNotifications.ts';
+import { buildQuoteEmail, deliverOnce, type DeliveryStatus } from './quote.ts';
 
 const APP_URL = "https://member.thebarberlaunch.com";
 const GHL_BASE = "https://services.leadconnectorhq.com";
@@ -28,8 +28,8 @@ type GhlTokenRecord = {
 };
 
 async function refreshToken(supabase: SupabaseClient, tokenRecord: GhlTokenRecord, encryptionKey: string): Promise<string> {
-  const clientId = Deno.env.get("GHL_CLIENT_ID")!;
-  const clientSecret = Deno.env.get("GHL_CLIENT_SECRET")!;
+  const clientId = Deno.env.get("GHL_CLIENT_ID") ?? "";
+  const clientSecret = Deno.env.get("GHL_CLIENT_SECRET") ?? "";
 
   const { data: currentRefreshToken } = await supabase.rpc("decrypt_token", {
     token_id: tokenRecord.refresh_token_id,
@@ -144,19 +144,23 @@ async function sendSms(supabase: SupabaseClient, message: string) {
     headers: GHL_HEADERS(accessToken),
     body: JSON.stringify({ type: "SMS", contactId, message, phone: CHRIS_PHONE }),
   });
-  if (!smsRes.ok) throw new Error(`GHL SMS failed: ${smsRes.status} ${await smsRes.text()}`);
+  if (!smsRes.ok) throw new Error('sms_send_outcome_unknown');
+  const result = await smsRes.json().catch(() => ({}));
+  return { ok: true as const, messageId: result.messageId ?? result.id ?? null };
 }
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
 
   try {
-    const { requestId } = (await req.json()) as { requestId?: string };
-    if (!requestId) throw new Error("requestId is required");
+    if (req.method !== 'POST') return new Response(JSON.stringify({ error: 'method_not_allowed' }), { status: 405, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
+    const parsed = z.object({ requestId: z.string().uuid() }).strict().safeParse(await req.json().catch(() => null));
+    if (!parsed.success) return new Response(JSON.stringify({ error: 'invalid_request' }), { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
+    const { requestId } = parsed.data;
 
     const supabase = createClient(
-      Deno.env.get("SUPABASE_URL")!,
-      Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
+      Deno.env.get("SUPABASE_URL") ?? "",
+      Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "",
     );
 
     // Identify the caller from their own JWT; never trust the body for identity.
@@ -191,7 +195,7 @@ Deno.serve(async (req) => {
 
     const { data: profile } = await supabase
       .from("profiles")
-      .select("full_name,email")
+      .select("full_name,email,phone")
       .eq("id", callerId)
       .maybeSingle();
 
@@ -210,15 +214,35 @@ Deno.serve(async (req) => {
       `Admin URL: ${APP_URL}/admin/members`,
     ].filter(Boolean) as string[];
 
-    await sendSms(supabase, lines.join("\n"));
-
-    return new Response(JSON.stringify({ success: true, requestId, sentTo: CHRIS_PHONE }), {
+    const store = (channel: string) => ({
+      claim: async () => {
+        const { data, error } = await supabase.rpc('claim_custom_request_delivery', { _request_id: requestId, _channel: channel });
+        if (error) throw new Error('delivery_claim_failed');
+        return String(data);
+      },
+      finish: async (status: DeliveryStatus, messageId: string | null) => {
+        const { error } = await supabase.from('custom_hair_system_request_deliveries').update({ status, provider_message_id: messageId, last_error: status === 'uncertain' ? 'outcome_unknown_manual_review' : status === 'failed' ? 'not_sent_safe_to_retry' : null, updated_at: new Date().toISOString() }).eq('request_id',requestId).eq('channel',channel).eq('status','sending');
+        if (error) throw new Error('delivery_status_save_failed');
+      },
+    });
+    // Independent claims: supplier outages never suppress Chris's existing SMS.
+    const outcomes = await Promise.allSettled([
+      deliverOnce(store('supplier_email'), () => sendSupplierEmail(supabase, {
+        to: DEFAULT_SUPPLIER_EMAIL,
+        subject: `QUOTE REQUEST ONLY — Custom hair system — ${requestId}`,
+        html: buildQuoteEmail(request, { name: profile?.full_name || request.contact_name || 'Not provided', email: userData.user?.email || profile?.email || request.contact_email || 'Not provided', phone: profile?.phone || request.contact_phone || 'Not provided' }),
+      })),
+      deliverOnce(store('chris_sms'), () => sendSms(supabase, lines.join("\n"))),
+    ]);
+    const supplierStatus = outcomes[0].status === 'fulfilled' ? outcomes[0].value : 'pending';
+    const smsStatus = outcomes[1].status === 'fulfilled' ? outcomes[1].value : 'pending';
+    return new Response(JSON.stringify({ success: supplierStatus === 'sent', requestId, supplierStatus, smsStatus }), {
       headers: { ...corsHeaders, "Content-Type": "application/json" },
     });
   } catch (error) {
-    console.error("notify-custom-hair-system-request error:", error);
+    console.error("notify-custom-hair-system-request: request failed");
     return new Response(
-      JSON.stringify({ error: error instanceof Error ? error.message : "Unknown error" }),
+      JSON.stringify({ error: "request_notification_failed" }),
       { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } },
     );
   }

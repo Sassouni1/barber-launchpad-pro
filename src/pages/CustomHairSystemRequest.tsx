@@ -13,6 +13,7 @@ import { toast } from 'sonner';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuthContext } from '@/contexts/AuthContext';
 import { format } from 'date-fns';
+import { z } from 'zod';
 
 const REQUEST_TYPES = [
   'Clips added',
@@ -29,6 +30,7 @@ type RequestRow = {
   description: string;
   status: string;
   created_at: string;
+  supplierStatus?: string;
 };
 
 const FIELD_CLASS =
@@ -39,6 +41,7 @@ export default function CustomHairSystemRequest() {
   const [submitting, setSubmitting] = useState(false);
   const [requests, setRequests] = useState<RequestRow[]>([]);
   const [loading, setLoading] = useState(true);
+  const [retrying, setRetrying] = useState<string | null>(null);
 
   const [requestType, setRequestType] = useState('');
   const [hairLength, setHairLength] = useState('');
@@ -52,11 +55,17 @@ export default function CustomHairSystemRequest() {
   const [contactPhone, setContactPhone] = useState('');
 
   const loadRequests = async () => {
-    const { data } = await supabase
+    const { data, error } = await supabase
       .from('custom_hair_system_requests')
       .select('id,request_type,description,status,created_at')
       .order('created_at', { ascending: false });
-    setRequests((data as RequestRow[]) || []);
+    if (error) { toast.error('Could not load your requests.'); setLoading(false); return; }
+    const { data: deliveries, error: deliveryError } = await supabase.from('custom_hair_system_request_deliveries').select('request_id,status,updated_at').eq('channel','supplier_email');
+    setRequests(((data as RequestRow[]) || []).map(r => {
+      const delivery = deliveries?.find(d => d.request_id === r.id);
+      const status = delivery?.status === 'sending' && Date.now() - new Date(delivery.updated_at).getTime() > 600000 ? 'uncertain' : delivery?.status;
+      return { ...r, supplierStatus: deliveryError ? 'unknown' : status || 'pending' };
+    }));
     setLoading(false);
   };
 
@@ -73,10 +82,12 @@ export default function CustomHairSystemRequest() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!user) return;
-    if (!requestType || !description.trim()) {
-      toast.error('Pick what you need and describe it.');
-      return;
-    }
+    const fields = z.object({
+      request_type: z.enum(REQUEST_TYPES as [string, ...string[]]), description: z.string().trim().min(1).max(5000),
+      hair_length: z.string().max(500), base_details: z.string().max(500), color: z.string().max(500), curl_or_wave: z.string().max(500),
+      contact_name: z.string().max(500), contact_email: z.union([z.literal(''), z.string().email().max(500)]), contact_phone: z.string().max(500),
+    }).safeParse({ request_type: requestType, description, hair_length: hairLength, base_details: baseDetails, color, curl_or_wave: curlOrWave, contact_name: contactName, contact_email: contactEmail, contact_phone: contactPhone });
+    if (!fields.success) { toast.error('Choose a request type, add details, and check your email and field lengths.'); return; }
     setSubmitting(true);
     try {
       const { data, error } = await supabase
@@ -98,12 +109,12 @@ export default function CustomHairSystemRequest() {
         .single();
       if (error) throw error;
 
-      // Alert is best-effort; the request is already saved.
-      supabase.functions
-        .invoke('notify-custom-hair-system-request', { body: { requestId: data.id } })
-        .catch(() => undefined);
-
-      toast.success("Request sent. You'll get a quote back before anything is made.");
+      const { data: notification, error: notificationError } = await supabase.functions.invoke('notify-custom-hair-system-request', { body: { requestId: data.id } });
+      if (!notificationError && notification?.supplierStatus === 'sent') {
+        toast.success('Quote request emailed to New Times. Nothing will be made or shipped without approval.');
+      } else {
+        toast.warning('Request saved. Supplier email is not confirmed; check the delivery status below.');
+      }
       setRequestType('');
       setHairLength('');
       setBaseDetails('');
@@ -116,11 +127,21 @@ export default function CustomHairSystemRequest() {
       loadRequests();
     } catch (err) {
       console.error(err);
-      toast.error('Could not send your request. Please try again.');
+      toast.error('Could not save your request. Please try again.');
     } finally {
       setSubmitting(false);
     }
   };
+
+  const retryDelivery = async (id: string) => {
+    setRetrying(id);
+    try {
+      const { data, error } = await supabase.functions.invoke('notify-custom-hair-system-request', { body: { requestId: id } });
+      if (!error && data?.supplierStatus === 'sent') toast.success('Quote request emailed to New Times.');
+      else toast.warning('Supplier email is not confirmed. Check the delivery status.');
+    } finally { await loadRequests(); setRetrying(null); }
+  };
+  const deliveryLabel = (status?: string) => ({ sent: 'Quote emailed to New Times', pending: 'Supplier email pending — not yet confirmed', failed: 'Supplier email failed — not sent', sending: 'Supplier email in progress — not yet confirmed', uncertain: 'Supplier email outcome unknown — contact Support before retrying', unknown: 'Supplier email status unavailable — not confirmed' }[status || 'pending']);
 
   return (
     <DashboardLayout>
@@ -167,19 +188,19 @@ export default function CustomHairSystemRequest() {
               <div className="grid gap-4 sm:grid-cols-2">
                 <div className="space-y-2">
                   <Label htmlFor="hair-length">Hair length</Label>
-                  <Input id="hair-length" value={hairLength} onChange={(e) => setHairLength(e.target.value)} placeholder="e.g. 14 inches" className={FIELD_CLASS} />
+                  <Input maxLength={500} id="hair-length" value={hairLength} onChange={(e) => setHairLength(e.target.value)} placeholder="e.g. 14 inches" className={FIELD_CLASS} />
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="base-details">Base / size</Label>
-                  <Input id="base-details" value={baseDetails} onChange={(e) => setBaseDetails(e.target.value)} placeholder="e.g. skin, 8x10 partial" className={FIELD_CLASS} />
+                  <Input maxLength={500} id="base-details" value={baseDetails} onChange={(e) => setBaseDetails(e.target.value)} placeholder="e.g. skin, 8x10 partial" className={FIELD_CLASS} />
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="color">Color</Label>
-                  <Input id="color" value={color} onChange={(e) => setColor(e.target.value)} placeholder="e.g. 1B with 10% grey" className={FIELD_CLASS} />
+                  <Input maxLength={500} id="color" value={color} onChange={(e) => setColor(e.target.value)} placeholder="e.g. 1B with 10% grey" className={FIELD_CLASS} />
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="curl">Curl or wave</Label>
-                  <Input id="curl" value={curlOrWave} onChange={(e) => setCurlOrWave(e.target.value)} placeholder="e.g. light wave" className={FIELD_CLASS} />
+                  <Input maxLength={500} id="curl" value={curlOrWave} onChange={(e) => setCurlOrWave(e.target.value)} placeholder="e.g. light wave" className={FIELD_CLASS} />
                 </div>
               </div>
 
@@ -190,6 +211,7 @@ export default function CustomHairSystemRequest() {
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
                   rows={5}
+                  maxLength={5000}
                   placeholder="Anything that matters: clips, hairline, density, who it's for, reference photos you can send."
                   className={FIELD_CLASS}
                 />
@@ -198,19 +220,19 @@ export default function CustomHairSystemRequest() {
               <div className="grid gap-4 sm:grid-cols-2">
                 <div className="space-y-2">
                   <Label htmlFor="needed-by">Needed by</Label>
-                  <Input id="needed-by" type="date" value={neededBy} onChange={(e) => setNeededBy(e.target.value)} className={FIELD_CLASS} />
+                  <Input maxLength={500} id="needed-by" type="date" value={neededBy} onChange={(e) => setNeededBy(e.target.value)} className={FIELD_CLASS} />
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="contact-name">Your name</Label>
-                  <Input id="contact-name" value={contactName} onChange={(e) => setContactName(e.target.value)} placeholder="Full name" className={FIELD_CLASS} />
+                  <Input maxLength={500} id="contact-name" value={contactName} onChange={(e) => setContactName(e.target.value)} placeholder="Full name" className={FIELD_CLASS} />
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="contact-email">Email</Label>
-                  <Input id="contact-email" type="email" value={contactEmail} onChange={(e) => setContactEmail(e.target.value)} className={FIELD_CLASS} />
+                  <Input maxLength={500} id="contact-email" type="email" value={contactEmail} onChange={(e) => setContactEmail(e.target.value)} className={FIELD_CLASS} />
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="contact-phone">Phone</Label>
-                  <Input id="contact-phone" value={contactPhone} onChange={(e) => setContactPhone(e.target.value)} placeholder="(555) 555-5555" className={FIELD_CLASS} />
+                  <Input maxLength={500} id="contact-phone" value={contactPhone} onChange={(e) => setContactPhone(e.target.value)} placeholder="(555) 555-5555" className={FIELD_CLASS} />
                 </div>
               </div>
 
@@ -242,6 +264,12 @@ export default function CustomHairSystemRequest() {
                       <Badge variant="secondary" className="capitalize">{r.status}</Badge>
                     </div>
                     <p className="text-sm text-muted-foreground mt-1 line-clamp-3">{r.description}</p>
+                    <p className="text-sm font-medium mt-2" role="status">{deliveryLabel(r.supplierStatus)}</p>
+                    {['pending', 'failed'].includes(r.supplierStatus || '') && (
+                      <Button variant="outline" size="sm" className="mt-2" disabled={retrying === r.id} onClick={() => retryDelivery(r.id)}>
+                        {retrying === r.id ? 'Sending…' : 'Retry supplier email'}
+                      </Button>
+                    )}
                     <p className="text-xs text-muted-foreground mt-2">
                       {format(new Date(r.created_at), 'MMM d, yyyy')}
                     </p>

@@ -2405,6 +2405,45 @@ export type Database = {
         }
         Relationships: []
       }
+      custom_hair_system_request_deliveries: {
+        Row: {
+          attempts: number
+          channel: string
+          last_error: string | null
+          provider_message_id: string | null
+          request_id: string
+          status: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          attempts?: number
+          channel: string
+          last_error?: string | null
+          provider_message_id?: string | null
+          request_id: string
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          attempts?: number
+          channel?: string
+          last_error?: string | null
+          provider_message_id?: string | null
+          request_id?: string
+          status?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "custom_hair_system_request_deliveries_request_id_fkey"
+            columns: ["request_id"]
+            isOneToOne: false
+            referencedRelation: "custom_hair_system_requests"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       custom_hair_system_requests: {
         Row: {
           admin_notes: string | null
@@ -6337,6 +6376,10 @@ export type Database = {
       claim_certification_install_alert: {
         Args: { _submission_id: string }
         Returns: boolean
+      }
+      claim_custom_request_delivery: {
+        Args: { _channel: string; _request_id: string }
+        Returns: string
       }
       claim_order_notification: {
         Args: { _channel: string; _event_id: string; _order_id: string }
