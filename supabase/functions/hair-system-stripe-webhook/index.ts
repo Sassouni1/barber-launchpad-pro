@@ -16,6 +16,8 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { fulfillPaidSession, hairSystemStripeKey, loadExpandedSession, loadFulfillmentCutover } from "../_shared/hairSystemFulfillment.ts";
 import { automaticFulfillmentAllowed } from "../_shared/hairSystemFulfillmentLogic.ts";
 import { kitPaymentEvent } from "../_shared/hairSystemKit/stripeEvent.ts";
+import { COLOR_RING_PURCHASE_TAG } from "../_shared/colorRing.ts";
+import { recordPaidColorRing } from "../_shared/colorRingRuntime.ts";
 
 const encoder = new TextEncoder();
 
@@ -153,6 +155,22 @@ Deno.serve(async (req) => {
   if (!handled.includes(event.type)) { await record("ignored_type"); return json({ received: true, ignored: event.type }); }
 
   const session = event.data?.object ?? {};
+
+  // Color Ring purchases are a separate product: recorded from a fresh Stripe
+  // read, never touching hair-system claims, holds, cutover or notifications.
+  // A repeated delivery finds the order already paid and changes nothing.
+  if (session.metadata?.purchase === COLOR_RING_PURCHASE_TAG) {
+    try {
+      const result = await recordPaidColorRing(db, String(session.id ?? ""), stripeSecret);
+      await record(`color_ring_${result.status}${result.status === "rejected" ? `_${result.reason}` : ""}`.slice(0, 60));
+      return json({ received: true, color_ring: result.status });
+    } catch (e) {
+      console.error("color ring webhook error", e instanceof Error ? e.message : "unknown");
+      await record("color_ring_error");
+      return json({ error: "Processing failed." }, 500);
+    }
+  }
+
   const orderIds = String(session.metadata?.order_ids ?? "").split(",").map((s: string) => s.trim()).filter(Boolean);
   const hasDraft = Boolean(String(session.metadata?.draft_id ?? "").trim());
   // Not one of our hair system checkouts (affiliate/enrollment sessions carry other metadata).

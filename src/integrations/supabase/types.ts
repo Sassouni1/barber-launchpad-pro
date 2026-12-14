@@ -2292,6 +2292,100 @@ export type Database = {
           },
         ]
       }
+      color_ring_orders: {
+        Row: {
+          amount_cents: number
+          amount_paid_cents: number | null
+          buyer_email: string
+          buyer_name: string
+          buyer_phone: string
+          created_at: string
+          currency: string
+          fulfilled_at: string | null
+          fulfillment_status: string
+          id: string
+          livemode: boolean | null
+          paid_at: string | null
+          product_name: string
+          quantity: number
+          ship_address_1: string
+          ship_address_2: string
+          ship_city: string
+          ship_country: string
+          ship_state: string
+          ship_zip: string
+          status: string
+          stripe_charge_id: string | null
+          stripe_checkout_session_id: string | null
+          stripe_customer_id: string | null
+          stripe_payment_intent_id: string | null
+          tracking_number: string | null
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          amount_cents?: number
+          amount_paid_cents?: number | null
+          buyer_email: string
+          buyer_name: string
+          buyer_phone: string
+          created_at?: string
+          currency?: string
+          fulfilled_at?: string | null
+          fulfillment_status?: string
+          id?: string
+          livemode?: boolean | null
+          paid_at?: string | null
+          product_name?: string
+          quantity?: number
+          ship_address_1: string
+          ship_address_2?: string
+          ship_city: string
+          ship_country?: string
+          ship_state: string
+          ship_zip: string
+          status?: string
+          stripe_charge_id?: string | null
+          stripe_checkout_session_id?: string | null
+          stripe_customer_id?: string | null
+          stripe_payment_intent_id?: string | null
+          tracking_number?: string | null
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          amount_cents?: number
+          amount_paid_cents?: number | null
+          buyer_email?: string
+          buyer_name?: string
+          buyer_phone?: string
+          created_at?: string
+          currency?: string
+          fulfilled_at?: string | null
+          fulfillment_status?: string
+          id?: string
+          livemode?: boolean | null
+          paid_at?: string | null
+          product_name?: string
+          quantity?: number
+          ship_address_1?: string
+          ship_address_2?: string
+          ship_city?: string
+          ship_country?: string
+          ship_state?: string
+          ship_zip?: string
+          status?: string
+          stripe_charge_id?: string | null
+          stripe_checkout_session_id?: string | null
+          stripe_customer_id?: string | null
+          stripe_payment_intent_id?: string | null
+          tracking_number?: string | null
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       content_submissions: {
         Row: {
           affiliate_id: string | null

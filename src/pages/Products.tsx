@@ -1,5 +1,6 @@
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
-import { Package, ExternalLink } from "lucide-react";
+import { Package, ExternalLink, ShoppingCart } from "lucide-react";
+import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -57,14 +58,21 @@ const Products = () => {
                     {product.description && (
                       <p className="text-sm text-muted-foreground">{product.description}</p>
                     )}
-                    {product.link_url && (
+                    {product.link_url && (product.link_url.startsWith("/") ? (
+                      <Button asChild className="w-full gap-2">
+                        <Link to={product.link_url}>
+                          <ShoppingCart className="h-4 w-4" />
+                          {product.button_text || "Buy"}
+                        </Link>
+                      </Button>
+                    ) : (
                       <Button asChild className="w-full gap-2">
                         <a href={product.link_url} target="_blank" rel="noopener noreferrer">
                           <ExternalLink className="h-4 w-4" />
                           {product.button_text || "View Product"}
                         </a>
                       </Button>
-                    )}
+                    ))}
                   </div>
                 </div>
               ))}

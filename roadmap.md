@@ -168,3 +168,8 @@
 - [x] Apply delivery ledger/claim/validation migration and deploy notify-custom-hair-system-request (05df0950d0906105834a61ecf452d1e6185a5c78763b96f9218ca6966a74fcb7); 11 isolated tests and function dependency check pass. Signed-in form saved a disposable real row with email/SMS calls intercepted; pending/failed/uncertain/sent mobile states and no overflow verified. Live anonymous 401, malformed 400, authenticated uncertain 200 with zero attempts verified. Frontend published to member.thebarberlaunch.com; live route returned HTTP 200 and index-D7m5S6em.js contains the new delivery copy, retry controls, and ledger reference. Actual supplier inbox delivery intentionally not exercised.
 
 - [x] Confirm frontend release on member.thebarberlaunch.com; refreshed signed-in member page rendered correctly.
+
+## Color Ring purchase
+- [x] Catalog entry in Browse Products, /products/color-ring detail + embedded checkout ($50 USD once, no shipping fee, buyer + US shipping details), separate paid-order record with Stripe references, admin list on /admin/orders, webhook-retry-safe recording; 25 tests; signed-in preview run to the live Stripe form without paying.
+- [ ] Real paid purchase end to end (no payment was made in testing).
+- [ ] Real product photo for the catalog card (owner to supply).

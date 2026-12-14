@@ -467,7 +467,7 @@ export function MobileNav({ isAdminView = false }: MobileNavProps) {
                         <button
                           className={cn(
                             'flex items-center justify-between w-full px-3 py-3 rounded-xl transition-all text-sm font-medium',
-                            ['/products', '/order-hair-system', '/request-custom-order', '/orders', '/billing'].includes(location.pathname)
+                            ['/products', '/products/color-ring', '/order-hair-system', '/request-custom-order', '/orders', '/billing'].includes(location.pathname)
                               ? 'bg-primary/10 text-primary'
                               : 'text-muted-foreground hover:text-foreground hover:bg-secondary/50'
                           )}

@@ -232,6 +232,13 @@
       "when": 1797033766380,
       "tag": "0032_custom_request_quote_delivery",
       "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1797264464107,
+      "tag": "0033_color_ring_orders",
+      "breakpoints": true
     }
   ]
 }

@@ -35,6 +35,7 @@ import ResetPassword from "./pages/ResetPassword";
 import NotFound from "./pages/NotFound";
 import OrderHairSystem from "./pages/OrderHairSystem";
 import Products from "./pages/Products";
+import ColorRingCheckout from "./pages/ColorRingCheckout";
 import Training from "./pages/Training";
 import SettingUpYourYelp from "./pages/lessons/SettingUpYourYelp";
 import SettingUpYourFacebook from "./pages/lessons/SettingUpYourFacebook";
@@ -134,6 +135,7 @@ const MemberApp = () => (
         <Route path="/order-hair-system" element={<ProtectedRoute><OrderHairSystem /></ProtectedRoute>} />
         <Route path="/request-custom-order" element={<ProtectedRoute><CustomHairSystemRequest /></ProtectedRoute>} />
         <Route path="/products" element={<ProtectedRoute><Products /></ProtectedRoute>} />
+        <Route path="/products/color-ring" element={<ProtectedRoute><ColorRingCheckout /></ProtectedRoute>} />
         <Route path="/training" element={<ProtectedRoute><Training /></ProtectedRoute>} />
         
         <Route path="/schedule-call" element={<ProtectedRoute><ScheduleCall /></ProtectedRoute>} />

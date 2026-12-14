@@ -1,3 +1,4 @@
+import { ColorRingOrdersAdmin } from "@/components/admin/ColorRingOrdersAdmin";
 import { useState, useMemo, useEffect, useRef } from 'react';
 import { useLocation } from 'react-router-dom';
 import { createPortal } from 'react-dom';
@@ -751,7 +752,7 @@ export default function ManufacturerOrders({ adminView = false, hidePrivateDetai
           </div>
         </div>
 
-        {adminView && isAdmin && <><ManualIndividualOrder /><ManualKitRecovery /></>}
+        {adminView && isAdmin && <><ColorRingOrdersAdmin /><ManualIndividualOrder /><ManualKitRecovery /></>}
 
         {isLoading ? (
           <div className="flex justify-center py-12">
