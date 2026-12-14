@@ -176,4 +176,4 @@
 
 ## Color Ring supplied product image
 - [x] Add the owner-supplied swatch image as a durable neutral project asset; point the one existing catalog row to it and show the same image on the existing checkout page without changing its product, price, shipping or order flow. Signed-in desktop/mobile preview checks passed with no prohibited branding or horizontal overflow.
-- [ ] Publish the member site, then verify the live catalog card and product/checkout page on desktop and mobile, including loaded images and the $50 price.
+- [x] Published member site verified with signed-in live desktop/mobile checks: catalog and /products/color-ring load the same supplied 1024px image, Buy — $50 and $50.00 display, shipping fields remain visible, and neither page has prohibited branding or horizontal overflow. Published bundle index-D1SvfOJB.js contains the image update; no payment made. One unrelated resource 404 appeared in each browser console.
