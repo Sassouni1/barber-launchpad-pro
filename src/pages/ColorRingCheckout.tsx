@@ -196,14 +196,14 @@ export default function ColorRingCheckout() {
 
         {(step === "details" || step === "payment") && (
           <>
-            <div className="glass-card overflow-hidden p-6">
-              <div className="grid items-center gap-6 sm:grid-cols-2">
+            <div className="glass-card overflow-hidden p-4">
+              <div className="grid grid-cols-[128px_minmax(0,1fr)] items-start gap-3 sm:items-center sm:gap-4">
                 <img
                   src={colorRingImage.url}
                   alt="Fan-shaped Color Ring hair color swatches"
-                  width={1024}
-                  height={1024}
-                  className="aspect-square w-full rounded-xl border border-border object-cover"
+                  width={128}
+                  height={128}
+                  className="h-32 w-32 rounded-lg border border-border object-cover"
                 />
                 <div>
                   <h1 className="text-2xl font-bold text-foreground">{PRODUCT_NAME}</h1>
