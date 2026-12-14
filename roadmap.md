@@ -172,4 +172,8 @@
 ## Color Ring purchase
 - [x] Catalog entry in Browse Products, /products/color-ring detail + embedded checkout ($50 USD once, no shipping fee, buyer + US shipping details), separate paid-order record with Stripe references, admin list on /admin/orders, webhook-retry-safe recording; 25 tests; signed-in preview run to the live Stripe form without paying.
 - [ ] Real paid purchase end to end (no payment was made in testing).
-- [ ] Real product photo for the catalog card (owner to supply).
+- [x] Real product photo for the catalog card (owner supplied December 14, 2026).
+
+## Color Ring supplied product image
+- [x] Add the owner-supplied swatch image as a durable neutral project asset; point the one existing catalog row to it and show the same image on the existing checkout page without changing its product, price, shipping or order flow. Signed-in desktop/mobile preview checks passed with no prohibited branding or horizontal overflow.
+- [ ] Publish the member site, then verify the live catalog card and product/checkout page on desktop and mobile, including loaded images and the $50 price.

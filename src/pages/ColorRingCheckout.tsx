@@ -2,8 +2,9 @@ import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { loadStripe, type Stripe } from "@stripe/stripe-js";
 import { EmbeddedCheckout, EmbeddedCheckoutProvider } from "@stripe/react-stripe-js";
-import { ArrowLeft, CheckCircle2, Loader2, Lock, Palette } from "lucide-react";
+import { ArrowLeft, CheckCircle2, Loader2, Lock } from "lucide-react";
 import { toast } from "sonner";
+import colorRingImage from "@/assets/color-swatch-ring.png.asset.json";
 import { z } from "zod";
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
 import { Button } from "@/components/ui/button";
@@ -195,9 +196,15 @@ export default function ColorRingCheckout() {
 
         {(step === "details" || step === "payment") && (
           <>
-            <div className="glass-card p-6">
-              <div className="flex items-start gap-4">
-                <div className="h-fit rounded-xl bg-primary/15 p-3 text-primary"><Palette className="h-6 w-6" /></div>
+            <div className="glass-card overflow-hidden p-6">
+              <div className="grid items-center gap-6 sm:grid-cols-2">
+                <img
+                  src={colorRingImage.url}
+                  alt="Fan-shaped Color Ring hair color swatches"
+                  width={1024}
+                  height={1024}
+                  className="aspect-square w-full rounded-xl border border-border object-cover"
+                />
                 <div>
                   <h1 className="text-2xl font-bold text-foreground">{PRODUCT_NAME}</h1>
                   <p className="mt-1 text-lg font-semibold text-primary">{PRICE_LABEL} <span className="text-sm font-normal text-muted-foreground">one-time</span></p>
