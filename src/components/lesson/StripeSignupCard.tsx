@@ -17,6 +17,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
 import { useAuth } from '@/hooks/useAuth';
 import { MyLinksTour } from '@/components/tour/MyLinksTour';
+import { createStripeInvoker, StripeBackendError } from '@/lib/stripeBackend';
 
 
 const FN_NAME = 'barber-launch-stripe';
@@ -29,6 +30,12 @@ interface AccountRow {
   details_submitted: boolean;
 }
 
+// Classifies failures accurately and retries read-only calls; changes are sent exactly once.
+const invoke = createStripeInvoker({
+  invoke: (action, payload) =>
+    supabase.functions.invoke(FN_NAME, { body: { action, ...payload } }),
+});
+
 /**
  * Compact Stripe sign-up card for the Consumer Financing lesson.
  * Sign-up only — full management stays on the My Links page.
@@ -38,25 +45,9 @@ export function StripeSignupCard() {
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState<string | null>(null);
   const [unavailable, setUnavailable] = useState(false);
+  const [loadFailed, setLoadFailed] = useState<string | null>(null);
   const [account, setAccount] = useState<AccountRow | null>(null);
   const [tourOpen, setTourOpen] = useState(false);
-
-  const invoke = async (action: string, payload: Record<string, unknown> = {}) => {
-    const { data, error } = await supabase.functions.invoke(FN_NAME, {
-      body: { action, ...payload },
-    });
-    if (error) {
-      const status = (error as any)?.context?.status;
-      const message = (error as any)?.message || 'Edge function error';
-      if (status === 404 || /Failed to send a request/i.test(message)) {
-        setUnavailable(true);
-        throw new Error('BACKEND_UNAVAILABLE');
-      }
-      throw new Error(message);
-    }
-    if ((data as any)?.error) throw new Error((data as any).error);
-    return data as any;
-  };
 
   const refresh = async () => {
     setLoading(true);
@@ -64,6 +55,7 @@ export function StripeSignupCard() {
       const data = await invoke('getStatus');
       setAccount(data.account ?? null);
       setUnavailable(false);
+      setLoadFailed(null);
 
       // Make sure their preset links exist as soon as the account is live,
       // so My Links is populated the moment they get there.
@@ -75,8 +67,11 @@ export function StripeSignupCard() {
         }
       }
     } catch (e: any) {
-      if (e?.message !== 'BACKEND_UNAVAILABLE') {
-        toast.error(e?.message || 'Could not load your Stripe status');
+      if (e instanceof StripeBackendError && e.isSetupProblem) {
+        setUnavailable(true);
+      } else {
+        // Never fall through to the "Not connected" card when the status is simply unknown.
+        setLoadFailed(e?.message || 'Could not load your Stripe status');
       }
     } finally {
       setLoading(false);
@@ -105,6 +100,26 @@ export function StripeSignupCard() {
   const ready = !!account?.charges_enabled;
 
   if (unavailable) return null;
+
+  if (loadFailed && !account) {
+    return (
+      <Card className="glass-card animate-fade-up">
+        <CardContent className="space-y-3 pt-6">
+          <p className="text-sm text-muted-foreground">
+            We couldn't load your Stripe status. {loadFailed}
+          </p>
+          <Button size="sm" variant="outline" onClick={refresh} disabled={loading}>
+            {loading ? (
+              <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+            ) : (
+              <RefreshCw className="w-4 h-4 mr-2" />
+            )}
+            Try again
+          </Button>
+        </CardContent>
+      </Card>
+    );
+  }
 
   return (
     <Card className="glass-card animate-fade-up">

@@ -39,6 +39,7 @@ import {
 import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
 import { useAuth } from '@/hooks/useAuth';
+import { createStripeInvoker, StripeBackendError } from '@/lib/stripeBackend';
 
 interface AccountRow {
   id: string;
@@ -160,6 +161,12 @@ function formatMoneyExact(cents: number, currency = 'usd') {
 
 
 
+// Classifies failures accurately and retries read-only calls; changes are sent exactly once.
+const invoke = createStripeInvoker({
+  invoke: (action, payload) =>
+    supabase.functions.invoke(FN_NAME, { body: { action, ...payload } }),
+});
+
 export default function MyLinks() {
   const { user } = useAuth();
   const [loading, setLoading] = useState(true);
@@ -173,7 +180,14 @@ export default function MyLinks() {
 
   const [links, setLinks] = useState<LinkRow[]>([]);
   const [busy, setBusy] = useState<string | null>(null);
-  const [backendUnavailable, setBackendUnavailable] = useState(false);
+  // Set only by the main status load, so an optional section can never raise a page-wide banner.
+  const [loadError, setLoadError] = useState<StripeBackendError | null>(null);
+  const backendUnavailable = !!loadError?.isSetupProblem;
+  const [failedSections, setFailedSections] = useState<string[]>([]);
+  const markSection = (name: string, failed: boolean) =>
+    setFailedSections((prev) =>
+      failed ? (prev.includes(name) ? prev : [...prev, name]) : prev.filter((n) => n !== name)
+    );
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [customOpen, setCustomOpen] = useState(false);
   const [customName, setCustomName] = useState('');
@@ -204,8 +218,10 @@ export default function MyLinks() {
     try {
       const data = await invoke('getBalance');
       setBalance(data as StripeBalance);
+      markSection('balance', false);
     } catch (_) {
-      /* silent — balance is optional */
+      // Optional section: reported beside the page, never as a page-wide error.
+      markSection('balance', true);
     } finally {
       setBalanceLoading(false);
     }
@@ -264,39 +280,15 @@ export default function MyLinks() {
   };
 
 
-  const invoke = async (action: string, payload: Record<string, unknown> = {}) => {
-    const { data, error } = await supabase.functions.invoke(FN_NAME, {
-      body: { action, ...payload },
-    });
-    if (error) {
-      // Distinguish 404 (function not deployed) from runtime errors
-      const status = (error as any)?.context?.status;
-      const message = (error as any)?.message || 'Edge function error';
-      if (status === 404 || /Failed to send a request/i.test(message)) {
-        setBackendUnavailable(true);
-        throw new Error('BACKEND_UNAVAILABLE');
-      }
-      // Try to read body error
-      const ctxBody = (error as any)?.context?.body;
-      if (ctxBody) {
-        try {
-          const parsed = typeof ctxBody === 'string' ? JSON.parse(ctxBody) : ctxBody;
-          if (parsed?.error) throw new Error(parsed.error);
-        } catch (_) {/* ignore */}
-      }
-      throw new Error(message);
-    }
-    if (data?.error) throw new Error(data.error);
-    return data;
-  };
-
   const loadEarnings = async () => {
     setEarningsLoading(true);
     try {
       const data = await invoke('getEarnings');
       setEarnings(data as Earnings);
+      markSection('earnings', false);
     } catch (_) {
-      /* silent — earnings are optional */
+      // Optional section: reported beside the page, never as a page-wide error.
+      markSection('earnings', true);
     } finally {
       setEarningsLoading(false);
     }
@@ -307,8 +299,10 @@ export default function MyLinks() {
     try {
       const data = await invoke('listSubscriptions');
       setSubscriptions((data?.subscriptions ?? []) as SubscriptionRow[]);
+      markSection('subscriptions', false);
     } catch (_) {
-      /* silent */
+      // Optional section: reported beside the page, never as a page-wide error.
+      markSection('subscriptions', true);
     } finally {
       setSubsLoading(false);
     }
@@ -319,8 +313,10 @@ export default function MyLinks() {
     try {
       const data = await invoke('listCustomers');
       setCustomers((data?.customers ?? []) as CustomerRow[]);
+      markSection('clients', false);
     } catch (_) {
-      /* silent */
+      // Optional section: reported beside the page, never as a page-wide error.
+      markSection('clients', true);
     } finally {
       setCustomersLoading(false);
     }
@@ -374,7 +370,7 @@ export default function MyLinks() {
 
       setLinks(data.links ?? []);
       setPayOverTime(data.payOverTime ?? null);
-      setBackendUnavailable(false);
+      setLoadError(null);
 
       // Auto-create the preset payment links the first time the account is ready.
       if (data?.account?.charges_enabled && (data.links ?? []).length === 0) {
@@ -393,7 +389,9 @@ export default function MyLinks() {
         loadCustomers();
       }
     } catch (e: any) {
-      if (e?.message !== 'BACKEND_UNAVAILABLE') {
+      if (e instanceof StripeBackendError) {
+        setLoadError(e);
+      } else {
         toast.error(e?.message || 'Could not load Stripe status');
       }
     } finally {
@@ -534,11 +532,59 @@ export default function MyLinks() {
           </Alert>
         )}
 
+        {loadError && !backendUnavailable && (
+          <Alert variant="destructive">
+            <AlertTriangle className="w-4 h-4" />
+            <AlertTitle>We couldn't load your Stripe details</AlertTitle>
+            <AlertDescription className="space-y-3">
+              <p>
+                {loadError.message}
+                {loadError.isTemporary &&
+                  ' Your Stripe account and payment links are not affected.'}
+              </p>
+              <Button size="sm" variant="outline" onClick={refresh} disabled={loading}>
+                {loading ? (
+                  <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                ) : (
+                  <RefreshCw className="w-4 h-4 mr-2" />
+                )}
+                Try again
+              </Button>
+            </AlertDescription>
+          </Alert>
+        )}
+
+        {!loadError && !loading && failedSections.length > 0 && (
+          <Alert>
+            <AlertTriangle className="w-4 h-4" />
+            <AlertTitle>Some details didn't load</AlertTitle>
+            <AlertDescription className="space-y-3">
+              <p>
+                We couldn't load your {failedSections.join(', ')} just now. Your Stripe account
+                and payment links are not affected.
+              </p>
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => {
+                  if (failedSections.includes('balance')) loadBalance();
+                  if (failedSections.includes('earnings')) loadEarnings();
+                  if (failedSections.includes('subscriptions')) loadSubscriptions();
+                  if (failedSections.includes('clients')) loadCustomers();
+                }}
+              >
+                <RefreshCw className="w-4 h-4 mr-2" />
+                Try again
+              </Button>
+            </AlertDescription>
+          </Alert>
+        )}
+
         {loading ? (
           <div className="flex items-center justify-center py-16">
             <Loader2 className="w-6 h-6 animate-spin text-primary" />
           </div>
-        ) : (
+        ) : loadError && !backendUnavailable && !account ? null : (
           <>
             <Card>
               <CardHeader>
